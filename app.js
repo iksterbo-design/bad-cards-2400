@@ -1348,50 +1348,161 @@
       buildCol(cardB, lvlB, evoB, atkB, defB, evoA.ovr, evoA.power, evoA.dmg, atkA, defA);
   }
 
+  const SQUAD_PRESETS = {
+    titletown: {
+      label: '🧀 Titletown Trio',
+      ids: ['justin-porky', 'jerry-mack', 'david-da-boss', 'isaiah-little-bill']
+    },
+    valhalla: {
+      label: '⚡ Valhalla Trio',
+      ids: ['isaiah-little-bill', 'karl-danger', 'jared-jroc', 'justin-porky']
+    },
+    alliance: {
+      label: '⭐ All-Star Alliance',
+      ids: ['tavaris-too-too', 'tyler-davis', 'shawn-elon', 'justin-porky']
+    }
+  };
+
+  function setSquadLead(cardId) {
+    const idx = state.squad.indexOf(cardId);
+    if (idx <= 0) return;
+    state.squad.splice(idx, 1);
+    state.squad.unshift(cardId);
+    saveSquad();
+    buildDuelHand();
+    if (!state.duelOver && state.round === 1 && !state.usedCards.has(cardId)) {
+      state.heroId = cardId;
+    }
+    renderSquadDrawer();
+    renderDuelArena();
+    AUDIO.playCardFlip();
+    const card = state.cards.find((c) => c.id === cardId);
+    showToast(`★ ${card?.shortName || 'Card'} set as Round 1 Lead Captain!`);
+  }
+
+  function applySquadPreset(presetKey) {
+    const preset = SQUAD_PRESETS[presetKey];
+    if (!preset) return;
+    state.squad = preset.ids.filter((id) => state.cards.some((c) => c.id === id)).slice(0, 4);
+    saveSquad();
+    renderCards();
+    buildDuelHand();
+    if (state.squad.length && !state.duelOver && state.round === 1) {
+      state.heroId = state.squad[0];
+    }
+    renderSquadDrawer();
+    renderDuelArena();
+    AUDIO.playEvolve(2);
+    showToast(`${preset.label} locked in (${state.squad.length}/4)!`);
+  }
+
   function renderSquadDrawer() {
     const list = document.getElementById('squad-slots-list');
     const synBox = document.getElementById('squad-synergy-box');
+    const benchWrap = document.getElementById('squad-bench-wrap');
     if (!list || !synBox) return;
 
     const members = state.squad.map((id) => state.cards.find((c) => c.id === id)).filter(Boolean);
-    const totalStars = members.reduce((sum, c) => sum + getCardEvo(c).stars, 0);
-    const vikCount = members.filter((c) => c.teamKey === 'vikings').length;
-    const packCount = members.filter((c) => c.teamKey === 'packers').length;
-    const uniqueTeams = new Set(members.map((c) => c.teamKey)).size;
+    const syn = computeSquadSynergy(state.squad);
 
-    let synText = `Squad Power: ${members.length}/4 Cards • ${totalStars}/20 ★ Stars. `;
-    if (vikCount >= 3) synText += '⚡ VALHALLA TRIO DYNASTY ACTIVE (+3 Duel Power & +1 Clash Damage)!';
-    else if (packCount >= 3) synText += '🧀 TITLETOWN TRIO DYNASTY ACTIVE (+3 Duel Power & +1 Clash Damage)!';
-    else if (vikCount >= 2) synText += '⚡ VALHALLA CLAN RESONANCE ACTIVE (+2 Duel Power)!';
-    else if (packCount >= 2) synText += '🧀 TITLETOWN TUNDRA RESONANCE ACTIVE (+2 Duel Power)!';
-    else if (uniqueTeams >= 3) synText += '⭐ MULTI-TEAM ALLIANCE ACTIVE (+1 Bonus Clash Damage)!';
-    else synText += 'Add 2+ Vikings, 2+ Packers, or 3+ Teams to activate Clan Synergy!';
-    synBox.textContent = synText;
+    // Sync active preset highlight
+    const squadSet = new Set(state.squad);
+    document.querySelectorAll('[data-squad-preset]').forEach((btn) => {
+      const preset = SQUAD_PRESETS[btn.dataset.squadPreset];
+      const active = Boolean(preset && state.squad.length === preset.ids.length && preset.ids.every((id) => squadSet.has(id)));
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+
+    const hasBonus = syn.bonusPwr > 0 || syn.bonusDmg > 0;
+    synBox.classList.toggle('is-neutral', !hasBonus);
+    const fillHint = members.length < 4
+      ? `<div style="font-size:0.74rem;color:#93c5fd;margin-top:0.25rem;">Pick ${4 - members.length} more below (or Arena auto-fills to 4 cards).</div>`
+      : '';
+    synBox.innerHTML = `
+      <div class="squad-synergy-title">${syn.label}</div>
+      <div>${members.length}/4 Squad Slots &bull; ${syn.totalStars}/${Math.max(1, members.length) * 5} ★ Stars &bull; Base PWR ${syn.totalPwr} / DMG ${syn.totalDmg}</div>
+      <div class="squad-synergy-pills">
+        <span class="squad-syn-pill ${syn.bonusPwr ? 'hot' : ''}">+${syn.bonusPwr} DUEL PWR</span>
+        <span class="squad-syn-pill ${syn.bonusDmg ? 'hot' : ''}">+${syn.bonusDmg} CLASH DMG</span>
+        <span class="squad-syn-pill ${syn.hasCommander ? 'hot' : ''}">${syn.hasCommander ? '👑 COMMANDER +1 PWR' : 'NO COMMANDER'}</span>
+      </div>
+      ${fillHint}
+    `;
 
     if (!members.length) {
-      list.innerHTML = `<p style="color:var(--text-muted);font-size:0.9rem;">No cards in your squad yet. Click <strong>+ Squad</strong> under any card in the vault!</p>`;
-      return;
+      list.innerHTML = `<p style="color:var(--text-muted);font-size:0.9rem;">No cards in your squad yet. Tap a preset above or add players below!</p>`;
+    } else {
+      list.innerHTML = members
+        .map((c, idx) => {
+          const lvl = getCardLevel(c);
+          const evo = getCardEvo(c);
+          const isLead = idx === 0;
+          return `
+          <div class="squad-slot ${isLead ? 'is-lead' : ''}">
+            <img src="${getEvoImage(c, lvl)}" alt="${c.name}" decoding="async" style="object-position:${c.objectPos || 'center 10%'};" />
+            <div class="squad-slot-info">
+              ${isLead ? '<span class="squad-lead-tag">★ SLOT 1 • ROUND 1 LEAD</span>' : ''}
+              <div style="font-family:var(--font-display);font-size:0.76rem;color:var(--bad-gold-hot);font-weight:800;">${c.name} #${c.number} • L${lvl}</div>
+              <div style="font-size:0.72rem;color:var(--text-muted);">${evo.stage} • PWR ${evo.power} / DMG ${evo.dmg} • ${'★'.repeat(evo.stars)}</div>
+            </div>
+            <div class="squad-slot-actions">
+              ${isLead ? '' : `<button class="btn btn-cyan btn-sm" data-lead-squad="${c.id}" type="button" aria-label="Set ${c.name} as Round 1 Lead Captain">★ Lead</button>`}
+              <button class="btn btn-ghost btn-sm" data-remove-squad="${c.id}" type="button" aria-label="Remove ${c.name} from My Squad">✕</button>
+            </div>
+          </div>`;
+        })
+        .join('');
+
+      list.querySelectorAll('[data-lead-squad]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.dataset.leadSquad;
+          setSquadLead(id);
+          document.querySelector(`#squad-slots-list [data-remove-squad="${id}"]`)?.focus();
+        });
+      });
+      list.querySelectorAll('[data-remove-squad]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.dataset.removeSquad;
+          toggleSquadCard(id);
+          const nextCtrl = document.querySelector(`#squad-bench-wrap [data-add-squad="${id}"]`)
+            || document.querySelector('#squad-slots-list [data-remove-squad]')
+            || document.getElementById('squad-launch-duel');
+          nextCtrl?.focus();
+        });
+      });
     }
 
-    list.innerHTML = members
-      .map((c) => {
-        const lvl = getCardLevel(c);
-        const evo = getCardEvo(c);
-        return `
-        <div class="squad-slot">
-          <img src="${getEvoImage(c, lvl)}" alt="${c.name}" decoding="async" style="object-position:${c.objectPos || 'center 10%'};" />
-          <div style="flex:1;">
-            <div style="font-family:var(--font-display);font-size:0.78rem;color:var(--bad-gold-hot);font-weight:800;">${c.name} #${c.number} • LVL ${lvl}</div>
-            <div style="font-size:0.74rem;color:var(--text-muted);">${evo.stage} • PWR ${evo.power} / DMG ${evo.dmg} • ${'★'.repeat(evo.stars)}</div>
-          </div>
-          <button class="btn btn-ghost btn-sm" data-remove-squad="${c.id}" type="button" aria-label="Remove ${c.name} from My Squad">✕</button>
-        </div>`;
-      })
-      .join('');
-
-    list.querySelectorAll('[data-remove-squad]').forEach((b) => {
-      b.addEventListener('click', () => toggleSquadCard(b.dataset.removeSquad));
-    });
+    if (benchWrap) {
+      const bench = state.cards.filter((c) => !squadSet.has(c.id));
+      const full = state.squad.length >= 4;
+      benchWrap.innerHTML = `
+        <div class="field-label" style="margin-bottom:0.45rem;">${full ? 'BENCH ROSTER (REMOVE A SLOT ABOVE TO SWAP)' : `QUICK ADD FROM ROSTER (${4 - state.squad.length} OPEN)`}</div>
+        <div class="squad-bench-grid">
+          ${bench.map((c) => {
+            const lvl = getCardLevel(c);
+            const evo = getCardEvo(c);
+            return `
+            <button class="squad-bench-btn" data-add-squad="${c.id}" type="button" ${full ? 'disabled' : ''} aria-label="Add ${c.name} #${c.number} to My Squad">
+              <img src="${getEvoImage(c, lvl)}" alt="" decoding="async" style="object-position:${c.objectPos || 'center 10%'};" />
+              <div class="squad-bench-meta">
+                <div class="squad-bench-name">+ ${c.shortName} #${c.number}</div>
+                <div class="squad-bench-sub">${c.team.split(' ').pop()} • P${evo.power}/D${evo.dmg}</div>
+              </div>
+            </button>`;
+          }).join('')}
+        </div>
+      `;
+      benchWrap.querySelectorAll('[data-add-squad]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.dataset.addSquad;
+          toggleSquadCard(id);
+          const nextCtrl = document.querySelector('#squad-bench-wrap [data-add-squad]:not(:disabled)')
+            || document.getElementById('squad-launch-duel');
+          nextCtrl?.focus();
+        });
+      });
+    }
   }
 
   function initDialogs() {
@@ -1447,6 +1558,9 @@
       renderSquadDrawer();
       squadDialog?.showModal();
     });
+    document.querySelectorAll('[data-squad-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => applySquadPreset(btn.dataset.squadPreset));
+    });
     document.getElementById('squad-clear-btn')?.addEventListener('click', () => {
       state.squad = [];
       saveSquad();
@@ -1500,12 +1614,16 @@
   }
 
   /* ---------- SQUAD SYNERGY + MTG KEYWORDS ENGINE ---------- */
-  function getSquadSynergy() {
-    const members = state.hand.map((id) => state.cards.find((c) => c.id === id)).filter(Boolean);
+  function computeSquadSynergy(cardIds) {
+    const members = (cardIds || []).map((id) => state.cards.find((c) => c.id === id)).filter(Boolean);
     const vikCount = members.filter((c) => c.teamKey === 'vikings').length;
     const packCount = members.filter((c) => c.teamKey === 'packers').length;
     const uniqueTeams = new Set(members.map((c) => c.teamKey)).size;
     const hasCommander = members.some((c) => c.keywords.includes('Commander'));
+    const totalStars = members.reduce((sum, c) => sum + getCardEvo(c).stars, 0);
+    const totalPwr = members.reduce((sum, c) => sum + getCardEvo(c).power, 0);
+    const totalDmg = members.reduce((sum, c) => sum + getCardEvo(c).dmg, 0);
+
     let bonusPwr = hasCommander ? 1 : 0;
     let bonusDmg = 0;
     let label = hasCommander ? '👑 COMMANDER +1 PWR' : '★ SYNERGY: NONE';
@@ -1528,7 +1646,11 @@
       bonusDmg += 1;
       label = bonusPwr ? `⭐ ALLIANCE +${bonusPwr} PWR / +1 DMG` : '⭐ ALLIANCE +1 DMG';
     }
-    return { bonusPwr, bonusDmg, label };
+    return { bonusPwr, bonusDmg, label, hasCommander, vikCount, packCount, uniqueTeams, totalStars, totalPwr, totalDmg };
+  }
+
+  function getSquadSynergy() {
+    return computeSquadSynergy(state.hand);
   }
 
   function getActiveKeywordBonuses(card, duelLvl) {
