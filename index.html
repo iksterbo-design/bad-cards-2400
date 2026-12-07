@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2.6" />
+  <link rel="stylesheet" href="styles.css?v=2.7" />
 </head>
 <body data-foil="native">
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
@@ -275,6 +275,7 @@
             </div>
             <div id="hero-atk-readout" class="attack-readout">39</div>
             <div id="hero-atk-sub" class="attack-sub">Projected: 13 × (1 + 2 NRG)</div>
+            <div id="hero-last-clash" class="last-clash-pill" hidden></div>
             <div class="hp-wrap">
               <div class="hp-label"><span>LIFE POINTS</span><span id="hero-hp-text">14 / 14</span></div>
               <div class="hp-track"><div id="hero-hp-fill" class="hp-fill" style="width:100%;"></div></div>
@@ -305,6 +306,7 @@
             </div>
             <div id="opp-atk-readout" class="attack-readout">?</div>
             <div id="opp-atk-sub" class="attack-sub">Hidden stake</div>
+            <div id="opp-last-clash" class="last-clash-pill opp" hidden></div>
             <div class="hp-wrap">
               <div class="hp-label"><span>LIFE POINTS</span><span id="opp-hp-text">14 / 14</span></div>
               <div class="hp-track"><div id="opp-hp-fill" class="hp-fill" style="width:100%;"></div></div>
@@ -315,6 +317,8 @@
             </div>
           </div>
         </div>
+
+        <div id="duel-recap-panel" class="duel-recap-panel" hidden aria-live="polite"></div>
 
         <!-- HYPE ENERGY STAKE + URBAN RIVALS FURY + YU-GI-OH! TRAP / MTG INSTANT CONTROLS -->
         <div class="stake-controls">
@@ -594,8 +598,8 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=2.6"></script>
-  <script src="audio.js?v=2.6"></script>
-  <script src="app.js?v=2.6"></script>
+  <script src="data.js?v=2.7"></script>
+  <script src="audio.js?v=2.7"></script>
+  <script src="app.js?v=2.7"></script>
 </body>
 </html>

@@ -95,6 +95,9 @@
     armedInstantId: null,
     instantUsed: false,
     duelOver: false,
+    lastClash: null,
+    roundHistory: [],
+    matchOutcome: null,
     wallPosts: []
   };
 
@@ -1743,7 +1746,7 @@
 
   function getOpponent() {
     if (state.oppMode === 'crew') {
-      const opp = state.cards.find((c) => c.id === state.oppId && c.id !== state.heroId)
+      const opp = state.cards.find((c) => c.id === state.oppId)
         || state.cards.find((c) => c.id !== state.heroId);
       state.oppId = opp.id;
       const oppLvl = state.duelFormat === 'ascension' ? Math.min(3, Math.max(1, state.round)) : getCardLevel(opp);
@@ -1810,6 +1813,10 @@
       state.duelLevels[c.id] = state.duelFormat === 'ascension' ? 1 : getCardLevel(c);
     });
     buildDuelHand();
+    if (state.oppMode === 'crew' && state.oppId === state.heroId) {
+      const alt = state.cards.find((c) => !state.hand.includes(c.id)) || state.cards.find((c) => c.id !== state.heroId);
+      if (alt) state.oppId = alt.id;
+    }
     const opp = getOpponent();
     state.round = 1;
     state.heroHp = 14;
@@ -1829,8 +1836,13 @@
     state.armedInstantId = null;
     state.instantUsed = false;
     state.duelOver = false;
+    state.lastClash = null;
+    state.roundHistory = [];
+    state.matchOutcome = null;
     document.getElementById('hero-fighter-box')?.classList.remove('round-win', 'round-loss');
     document.getElementById('opp-fighter-box')?.classList.remove('round-win', 'round-loss');
+    document.getElementById('hero-atk-readout')?.classList.remove('gold');
+    document.getElementById('opp-atk-readout')?.classList.remove('gold');
     const banner = document.getElementById('round-result-banner');
     if (banner) { banner.textContent = 'STAKE ENERGY & CLASH'; banner.className = 'round-banner'; }
     const insDesc = document.getElementById('instant-desc');
@@ -2022,8 +2034,13 @@
     document.getElementById('hero-dmg-val').textContent = String(projDmg);
     document.getElementById('stake-val-label').textContent = `${state.stake}${state.furyActive ? ' + 3 FURY' : ''}`;
     document.getElementById('stake-formula-hint').textContent = `${effPwr} PWR × ${1 + state.stake}${bonusAtk ? ` + ${bonusAtk}` : ''} = ${projected} ATK`;
-    document.getElementById('hero-atk-readout').textContent = String(projected);
-    document.getElementById('hero-atk-sub').textContent = `Projected: ${effPwr} × (1 + ${state.stake} NRG)${bonusAtk ? ` + ${bonusAtk}` : ''}`;
+    if (state.duelOver && state.lastClash) {
+      document.getElementById('hero-atk-readout').textContent = String(state.lastClash.heroAtk);
+      document.getElementById('hero-atk-sub').textContent = `Final R${state.lastClash.round}: Staked ${state.lastClash.heroStake} NRG`;
+    } else {
+      document.getElementById('hero-atk-readout').textContent = String(projected);
+      document.getElementById('hero-atk-sub').textContent = `Projected: ${effPwr} × (1 + ${state.stake} NRG)${bonusAtk ? ` + ${bonusAtk}` : ''}`;
+    }
 
     const kwHint = document.getElementById('keyword-active-hint');
     if (kwHint) kwHint.textContent = kw.notes.length ? `✨ Active: ${kw.notes.join(' • ')}` : '';
@@ -2093,6 +2110,69 @@
     });
   }
 
+  function renderDuelRecap(opp) {
+    const panel = document.getElementById('duel-recap-panel');
+    if (!panel) return;
+    if (!state.duelOver || !state.roundHistory.length) {
+      panel.hidden = true;
+      panel.classList.remove('is-victory', 'is-defeat');
+      panel.innerHTML = '';
+      return;
+    }
+
+    const won = Boolean(state.matchOutcome && state.matchOutcome.heroWon);
+    const mvp = state.roundHistory.reduce((best, r) => (r.heroAtk > best.heroAtk ? r : best), state.roundHistory[0]);
+    const roundsHtml = state.roundHistory
+      .map((r) => `
+        <li class="recap-round-pill ${r.won ? 'win' : 'loss'}">
+          <div class="recap-round-top">
+            <span>R${r.round} • ${r.heroName} (L${r.heroLvl})</span>
+            <span>${r.won ? (r.tie ? 'TIE WIN' : 'WIN') : 'LOSS'}</span>
+          </div>
+          <div class="recap-round-meta">${r.heroAtk} vs ${r.oppAtk} ATK (Opp ${r.oppStake} NRG) &bull; ${r.won ? `-${r.dmgDealt} LP${r.shieldsBroken ? ` / -${r.shieldsBroken}🛡️` : ''}` : `-${r.dmgTaken} LP`}</div>
+        </li>`)
+      .join('');
+
+    panel.hidden = false;
+    panel.classList.toggle('is-victory', won);
+    panel.classList.toggle('is-defeat', !won);
+    panel.innerHTML = `
+      <div class="recap-head">
+        <div class="recap-title">${won ? '🏆 2400 ARENA VICTORY!' : `💥 ${opp.name} TOOK THIS MATCH`}</div>
+        <span class="recap-score-pill">YOU ${state.heroHp} LP (${state.heroShields}🛡️) vs OPP ${state.oppHp} LP (${state.oppShields}🛡️)${won ? ' • +60 XP' : ''}</span>
+      </div>
+      <ul class="recap-rounds-list" aria-label="Round by round clash summary">${roundsHtml}</ul>
+      <div class="recap-footer">
+        <span class="recap-mvp-tag">★ MATCH MVP: ${mvp.heroName} (${mvp.heroAtk} PEAK ATK) &bull; STREAK: ${state.profile.streak}</span>
+        <div class="recap-actions">
+          <button id="recap-rematch-btn" class="btn btn-gold btn-sm" type="button">🔄 Rematch</button>
+          <button id="recap-next-opp-btn" class="btn btn-cyan btn-sm" type="button">🎲 Next Challenger</button>
+          <button id="recap-squad-btn" class="btn btn-ghost btn-sm" type="button">🃏 Edit Squad</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('recap-rematch-btn')?.addEventListener('click', () => {
+      resetDuelMatch();
+      appendDuelLog('🔄 Rematch started — fresh 4-Card Hand & 4 Security Shields ready!');
+    });
+    document.getElementById('recap-next-opp-btn')?.addEventListener('click', () => {
+      const pool = state.oppMode === 'crew'
+        ? state.cards.filter((c) => c.id !== state.heroId && c.id !== state.oppId)
+        : DATA.rivals.filter((r) => r.id !== state.oppId);
+      if (pool.length) {
+        const next = pool[Math.floor(Math.random() * pool.length)];
+        state.oppId = next.id;
+      }
+      resetDuelMatch();
+      appendDuelLog(`🎲 New challenger locked in: ${getOpponent().name}!`);
+    });
+    document.getElementById('recap-squad-btn')?.addEventListener('click', () => {
+      renderSquadDrawer();
+      document.getElementById('squad-dialog')?.showModal();
+    });
+  }
+
   function renderDuelArena() {
     buildDuelHand();
     const hero = getHeroCard();
@@ -2159,7 +2239,7 @@
     const oPicker = document.getElementById('opponent-picker');
     if (state.oppMode === 'crew') {
       oPicker.innerHTML = state.cards
-        .filter((c) => c.id !== state.heroId)
+        .filter((c) => c.id !== state.heroId || c.id === state.oppId)
         .map((c) => `<button class="chip ${c.id === state.oppId ? 'active' : ''}" data-pick-opp="${c.id}" type="button" aria-pressed="${c.id === state.oppId}">${c.shortName}</button>`)
         .join('');
     } else {
@@ -2230,7 +2310,30 @@
         : '';
     }
 
-    if (!state.duelOver) {
+    const heroClashPill = document.getElementById('hero-last-clash');
+    const oppClashPill = document.getElementById('opp-last-clash');
+    if (state.lastClash) {
+      if (heroClashPill) {
+        heroClashPill.hidden = false;
+        heroClashPill.className = `last-clash-pill ${state.lastClash.won ? 'is-win' : 'is-loss'}`;
+        heroClashPill.textContent = `LAST R${state.lastClash.round}: ${state.lastClash.heroName} ${state.lastClash.heroAtk} ATK (${state.lastClash.won ? 'WON' : 'LOST'})`;
+      }
+      if (oppClashPill) {
+        oppClashPill.hidden = false;
+        oppClashPill.className = 'last-clash-pill opp';
+        oppClashPill.textContent = `LAST R${state.lastClash.round}: ${state.lastClash.oppAtk} ATK • STAKED ${state.lastClash.oppStake} NRG`;
+      }
+    } else {
+      if (heroClashPill) { heroClashPill.hidden = true; heroClashPill.textContent = ''; }
+      if (oppClashPill) { oppClashPill.hidden = true; oppClashPill.textContent = ''; }
+    }
+
+    if (state.duelOver && state.lastClash) {
+      const oppReadout = document.getElementById('opp-atk-readout');
+      oppReadout.textContent = String(state.lastClash.oppAtk);
+      oppReadout.classList.toggle('gold', !state.lastClash.won);
+      document.getElementById('opp-atk-sub').textContent = `Staked ${state.lastClash.oppStake} NRG (${state.lastClash.effOppPwr} × ${1 + state.lastClash.oppStake})`;
+    } else {
       document.getElementById('opp-atk-readout').textContent = '?';
       document.getElementById('opp-atk-readout').classList.remove('gold');
       document.getElementById('opp-atk-sub').textContent = 'Hidden stake';
@@ -2244,6 +2347,7 @@
     const playBtn = document.getElementById('play-round-btn');
     playBtn.textContent = state.duelOver ? '🔄 PLAY AGAIN' : `⚡ PLAY ROUND ${state.round}`;
 
+    renderDuelRecap(opp);
     renderEnergyControls();
   }
 
@@ -2291,7 +2395,14 @@
     document.getElementById('opp-atk-readout').textContent = String(oppAtk);
     document.getElementById('opp-atk-sub').textContent = `Staked ${oppStake} NRG (${effOppPwr} × ${1 + oppStake})`;
 
+    let roundWon = false;
+    let roundTie = false;
+    let roundDmgDealt = 0;
+    let roundDmgTaken = 0;
+    let roundShieldsBroken = 0;
+
     if (heroAtk >= oppAtk) {
+      roundWon = true;
       let dealt = heroEvo.dmg + syn.bonusDmg + kw.bonusDmg + (state.furyActive ? 2 : 0);
       state.revengeActive = false;
       if (kw.drainOnWin > 0) state.oppEnergy = Math.max(0, state.oppEnergy - kw.drainOnWin);
@@ -2315,6 +2426,8 @@
         dealt += kw.shieldBreakBonusDmg;
       }
       state.oppHp = Math.max(0, state.oppHp - dealt);
+      roundDmgDealt = dealt;
+      roundShieldsBroken = actualBroken;
 
       if (state.furyActive) unlockTrophy('fury-clash');
 
@@ -2323,6 +2436,7 @@
       document.getElementById('hero-atk-readout').classList.add('gold');
       document.getElementById('opp-atk-readout').classList.remove('gold');
       const isTie = heroAtk === oppAtk;
+      roundTie = isTie;
       banner.textContent = `${isTie ? 'TIEBREAKER WON!' : 'ROUND WON!'} ${heroAtk} ${isTie ? '=' : '>'} ${oppAtk} (-${dealt} LIFE • -${actualBroken} SHIELD)`;
       banner.className = 'round-banner win';
       AUDIO.playImpact(true);
@@ -2330,6 +2444,7 @@
     } else {
       const blocked = (usedInstant ? usedInstant.blockDmg : 0) + kw.dmgReduce;
       const taken = Math.max(1, opp.dmg - blocked);
+      roundDmgTaken = taken;
       state.heroHp = Math.max(0, state.heroHp - taken);
       state.revengeActive = true;
       shiftMemory(1); // Revenge momentum bounce
@@ -2356,6 +2471,25 @@
       appendDuelLog(`🔥 R${state.round}: ${opp.name} (${oppAtk} ATK, ${oppStake} NRG) out-bluffed ${hero.shortName} (${heroAtk} ATK) for -${taken} Life${blocked ? ` (Blocked ${blocked}!)` : ''}! Revenge armed for next round!`);
     }
 
+    const clashRecord = {
+      round: state.round,
+      heroName: hero.shortName,
+      heroLvl,
+      heroAtk,
+      heroStake: state.stake,
+      oppName: opp.name,
+      effOppPwr,
+      oppAtk,
+      oppStake,
+      won: roundWon,
+      tie: roundTie,
+      dmgDealt: roundDmgDealt,
+      dmgTaken: roundDmgTaken,
+      shieldsBroken: roundShieldsBroken
+    };
+    state.lastClash = clashRecord;
+    state.roundHistory.push(clashRecord);
+
     // Mark card as played in Urban Rivals 4-Card Hand
     state.usedCards.add(hero.id);
     state.furyActive = false;
@@ -2368,6 +2502,7 @@
     if (koVictory || koLoss || state.round >= state.maxRounds) {
       state.duelOver = true;
       const heroWon = koVictory || (!koLoss && (state.heroHp > state.oppHp || (state.heroHp === state.oppHp && state.heroShields >= state.oppShields)));
+      state.matchOutcome = { heroWon, xpEarned: heroWon ? 60 : 0 };
       if (heroWon) {
         state.profile.wins += 1;
         state.profile.streak += 1;
@@ -2376,13 +2511,17 @@
         unlockTrophy('first-win');
         AUDIO.playMythicFanfare();
         launchFireworks(6);
+        banner.textContent = `🏆 MATCH VICTORY! (+60 XP • ${state.heroHp} LP / ${state.heroShields}🛡️)`;
+        banner.className = 'round-banner win';
         appendDuelLog(`🏆 MATCH VICTORY! ${hero.name} seals the win (${state.heroHp} Life / ${state.heroShields} Shields vs ${state.oppHp} Life / ${state.oppShields} Shields)! +60 XP!`);
         showToast(`🏆 DUEL VICTORY! +60 XP (Streak: ${state.profile.streak})`);
       } else {
         state.profile.streak = 0;
         saveProfile();
         renderProfileBar();
-        appendDuelLog(`😮 ${opp.name} took the match! Tap Play Again to run it back!`);
+        banner.textContent = `💥 MATCH DEFEAT — RUN IT BACK!`;
+        banner.className = 'round-banner loss';
+        appendDuelLog(`😮 ${opp.name} took the match! Tap Rematch or Next Challenger to run it back!`);
       }
     } else {
       state.round += 1;
