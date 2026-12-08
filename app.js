@@ -96,6 +96,7 @@
     instantUsed: false,
     duelOver: false,
     lastClash: null,
+    lastSecurityEvents: [],
     roundHistory: [],
     matchOutcome: null,
     wallPosts: []
@@ -1837,6 +1838,7 @@
     state.instantUsed = false;
     state.duelOver = false;
     state.lastClash = null;
+    state.lastSecurityEvents = [];
     state.roundHistory = [];
     state.matchOutcome = null;
     document.getElementById('hero-fighter-box')?.classList.remove('round-win', 'round-loss');
@@ -1898,19 +1900,24 @@
     if (!triggers.length) return;
     const pick = triggers[Math.floor(Math.random() * triggers.length)];
     AUDIO.playShieldBreak();
+    let effectText = 'Clean Break';
     if (defender === 'opp') {
       if (pick.type === 'drain_attacker') {
         state.heroEnergy = Math.max(0, state.heroEnergy - pick.val);
+        effectText = `You -${pick.val} NRG`;
         appendDuelLog(`🛡️ OPP SECURITY CHECK: ${pick.icon} ${pick.name} — You lost ${pick.val} NRG!`);
       } else if (pick.type === 'boost_defender') {
         state.oppEnergy = Math.min(12, state.oppEnergy + pick.val);
         shiftMemory(-pick.val);
+        effectText = `Opp +${pick.val} NRG & +${pick.val} MEM`;
         appendDuelLog(`🛡️ OPP SECURITY CHECK: ${pick.icon} ${pick.name} — Opp gained +${pick.val} NRG & +${pick.val} Memory!`);
       } else if (pick.type === 'counter_dmg') {
         state.heroHp = Math.max(1, state.heroHp - pick.val);
+        effectText = `You -${pick.val} LP`;
         appendDuelLog(`🛡️ OPP SECURITY CHECK: ${pick.icon} ${pick.name} — Opp dealt ${pick.val} retaliation damage!`);
       } else if (pick.type === 'heal_defender') {
         state.oppHp = Math.min(state.oppMaxHp, state.oppHp + pick.val);
+        effectText = `Opp +${pick.val} LP`;
         appendDuelLog(`🛡️ OPP SECURITY CHECK: ${pick.icon} ${pick.name} — Opp recovered +${pick.val} Life!`);
       } else {
         appendDuelLog(`🛡️ OPP SECURITY CHECK: ${pick.icon} ${pick.desc}`);
@@ -1918,21 +1925,26 @@
     } else {
       if (pick.type === 'drain_attacker') {
         state.oppEnergy = Math.max(0, state.oppEnergy - pick.val);
+        effectText = `Opp -${pick.val} NRG`;
         appendDuelLog(`🛡️ YOUR SECURITY CHECK: ${pick.icon} ${pick.name} — Opp lost ${pick.val} NRG!`);
       } else if (pick.type === 'boost_defender') {
         state.heroEnergy = Math.min(12, state.heroEnergy + pick.val);
         shiftMemory(pick.val);
+        effectText = `You +${pick.val} NRG & +${pick.val} MEM`;
         appendDuelLog(`🛡️ YOUR SECURITY CHECK: ${pick.icon} ${pick.name} — You gained +${pick.val} NRG & +${pick.val} Memory!`);
       } else if (pick.type === 'counter_dmg') {
         state.oppHp = Math.max(1, state.oppHp - pick.val);
+        effectText = `Opp -${pick.val} LP`;
         appendDuelLog(`🛡️ YOUR SECURITY CHECK: ${pick.icon} ${pick.name} — You dealt ${pick.val} retaliation damage!`);
       } else if (pick.type === 'heal_defender') {
         state.heroHp = Math.min(state.heroMaxHp, state.heroHp + pick.val);
+        effectText = `You +${pick.val} LP`;
         appendDuelLog(`🛡️ YOUR SECURITY CHECK: ${pick.icon} ${pick.name} — You recovered +${pick.val} Life!`);
       } else {
         appendDuelLog(`🛡️ YOUR SECURITY CHECK: ${pick.icon} ${pick.desc}`);
       }
     }
+    state.lastSecurityEvents.push({ defender, icon: pick.icon, name: pick.name, effectText });
   }
 
   function digivolveActiveHero() {
@@ -1944,6 +1956,7 @@
     const nextEvo = getCardEvoAt(hero, nextLvl);
     const memCost = nextEvo.evolveCost || 2;
 
+    state.lastSecurityEvents = [];
     state.duelLevels[hero.id] = nextLvl;
     state.evolvedThisRound = true;
     shiftMemory(-memCost);
@@ -2262,18 +2275,49 @@
     document.getElementById('battle-hero-name').textContent = `${hero.name} #${hero.number}`;
     document.getElementById('battle-hero-mascot').textContent = heroEvo.mascotBadge || `LVL ${heroLvl} • ${heroEvo.stage}`;
 
-    // Mid-Match Digivolution Button Bar
+    // Mid-Match Digivolution Button Bar + Skill/Stat Preview
     const evoBar = document.getElementById('battle-evo-bar');
     if (evoBar) {
       if (state.duelFormat === 'ascension' && !state.duelOver && heroLvl < 3) {
         const nextLvl = heroLvl + 1;
         const nextEvo = getCardEvoAt(hero, nextLvl);
-        evoBar.innerHTML = `<button id="live-digivolve-btn" class="battle-evo-btn" type="button">${nextLvl === 3 ? '👑 ASCEND TO LVL 3 MAX' : '⚡ DIGIVOLVE TO LVL 2'} (-${nextEvo.evolveCost} MEM)</button>`;
+        const onEvoLine = nextEvo.onEvolve
+          ? `<div class="battle-evo-preview-skill">⚡ <strong>When Evolving:</strong> ${nextEvo.onEvolve.label}</div>`
+          : '';
+        const inhLine = heroEvo.inherited
+          ? `<div class="battle-evo-preview-inh">🧬 <strong>Unlocks:</strong> ${heroEvo.inherited.replace('Inherited: ', '')}</div>`
+          : '';
+        evoBar.innerHTML = `
+          <button id="live-digivolve-btn" class="battle-evo-btn" type="button">${nextLvl === 3 ? '👑 ASCEND TO LVL 3 MAX' : '⚡ DIGIVOLVE TO LVL 2'} (-${nextEvo.evolveCost} MEM)</button>
+          <div class="battle-evo-preview">
+            <div class="battle-evo-preview-stats">NEXT LVL ${nextLvl}: PWR ${heroEvo.power}→${nextEvo.power} &bull; DMG ${heroEvo.dmg}→${nextEvo.dmg}</div>
+            ${onEvoLine}
+            ${inhLine}
+          </div>`;
         document.getElementById('live-digivolve-btn')?.addEventListener('click', digivolveActiveHero);
       } else if (heroLvl === 3) {
         evoBar.innerHTML = `<span style="font-family:var(--font-display);font-size:0.58rem;color:#ffe28a;">👑 APEX MASCOT FORM ACTIVE</span>`;
       } else {
         evoBar.innerHTML = '';
+      }
+    }
+
+    // Security Check Callout Banner in Center VS Core
+    const secBanner = document.getElementById('security-check-banner');
+    if (secBanner) {
+      if (state.lastSecurityEvents.length) {
+        secBanner.hidden = false;
+        const hasOpp = state.lastSecurityEvents.some((ev) => ev.defender === 'opp');
+        const hasHero = state.lastSecurityEvents.some((ev) => ev.defender === 'hero');
+        secBanner.classList.toggle('is-opp-shield', hasOpp && !hasHero);
+        secBanner.classList.toggle('is-hero-shield', hasHero && !hasOpp);
+        secBanner.innerHTML = state.lastSecurityEvents
+          .map((ev) => `<div>🛡️ ${ev.defender === 'opp' ? 'OPP' : 'YOUR'} SHIELD: ${ev.icon} ${ev.name} (${ev.effectText})</div>`)
+          .join('');
+      } else {
+        secBanner.hidden = true;
+        secBanner.classList.remove('is-opp-shield', 'is-hero-shield');
+        secBanner.innerHTML = '';
       }
     }
 
@@ -2353,6 +2397,7 @@
 
   function playDuelRound() {
     if (state.duelOver) { resetDuelMatch(); return; }
+    state.lastSecurityEvents = [];
     const hero = getHeroCard();
     const heroLvl = getDuelLevel(hero.id);
     const heroEvo = getCardEvoAt(hero, heroLvl);

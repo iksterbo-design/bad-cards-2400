@@ -2710,3 +2710,68 @@ dialog.squad-drawer:modal {
   gap: 0.45rem;
   flex-wrap: wrap;
 }
+
+/* Live Digivolution Skill Preview & Security Check Callout */
+.battle-evo-bar {
+  flex-direction: column;
+  align-items: center;
+}
+
+.battle-evo-preview {
+  width: 100%;
+  max-width: 100%;
+  background: rgba(8, 16, 34, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: 10px;
+  padding: 0.38rem 0.56rem;
+  text-align: left;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: #cbd5e1;
+}
+
+.battle-evo-preview-stats {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #ffe28a;
+  margin-bottom: 0.14rem;
+}
+
+.battle-evo-preview-skill {
+  color: #bae6fd;
+}
+
+.battle-evo-preview-inh {
+  color: #e9d5ff;
+  margin-top: 0.12rem;
+}
+
+.security-check-banner {
+  max-width: 100%;
+  width: 100%;
+  padding: 0.4rem 0.62rem;
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.35;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  color: #e0f2fe;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+}
+
+.security-check-banner.is-opp-shield {
+  background: rgba(245, 185, 66, 0.14);
+  border-color: rgba(245, 185, 66, 0.56);
+  color: #fef08a;
+  box-shadow: 0 0 14px rgba(245, 185, 66, 0.22);
+}
+
+.security-check-banner.is-hero-shield {
+  background: rgba(168, 85, 247, 0.16);
+  border-color: rgba(168, 85, 247, 0.56);
+  color: #e9d5ff;
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.22);
+}
