@@ -58,7 +58,9 @@
     cards: DATA.cards,
     teamFilter: 'all',
     searchQuery: '',
+    foilFinish: 'native',
     compactBinder: false,
+    flippedCards: new Set(),
     liveAnim: !prefersReducedMotion,
     inspectCardId: null,
     inspectEvoIdx: 2,
@@ -493,6 +495,7 @@
       renderDuelArena();
     }
     syncToolbarLevelChips();
+    updateVaultStatus();
     unlockTrophy('first-evo');
     if (state.cards.every((c) => getCardLevel(c) === 3)) unlockTrophy('max-vault');
     if (clamped === 3) {
@@ -519,6 +522,7 @@
     renderSquadDrawer();
     renderDuelArena();
     syncToolbarLevelChips();
+    updateVaultStatus();
     unlockTrophy('first-evo');
     if (clamped === 3) {
       unlockTrophy('max-vault');
@@ -554,6 +558,67 @@
     }, 3000);
   }
 
+  function getVisibleVaultCards() {
+    const q = state.searchQuery.trim().toLowerCase();
+    return state.cards.filter((c) => {
+      if (state.teamFilter !== 'all' && c.teamKey !== state.teamFilter) return false;
+      if (!q) return true;
+      const evoNames = c.evolutions.map((e) => `${e.stage} ${e.mascotBadge || ''}`).join(' ');
+      const hay = `${c.name} ${c.subtitle} ${c.team} #${c.number} ${c.position} ${c.keywords.join(' ')} ${c.clan} ${c.mascot || ''} ${evoNames}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function resetVaultFilters() {
+    state.teamFilter = 'all';
+    state.searchQuery = '';
+    const searchEl = document.getElementById('vault-search');
+    if (searchEl) searchEl.value = '';
+    document.querySelectorAll('[data-team-filter]').forEach((b) => {
+      const isAll = b.dataset.teamFilter === 'all';
+      b.classList.toggle('active', isAll);
+      b.setAttribute('aria-pressed', String(isAll));
+    });
+    renderCards();
+  }
+
+  function updateVaultStatus(visibleCount) {
+    const statusEl = document.getElementById('vault-status-text');
+    const resetBtn = document.getElementById('vault-reset-filters-btn');
+    const total = state.cards.length;
+    const count = typeof visibleCount === 'number' ? visibleCount : getVisibleVaultCards().length;
+    const lvls = state.cards.map((c) => getCardLevel(c));
+    const sameLvl = lvls.every((v) => v === lvls[0]) ? lvls[0] : null;
+    const lvlLabel = sameLvl === 3 ? 'ALL AT LVL 3 MAX' : (sameLvl ? `ALL AT LVL ${sameLvl}` : 'MIXED LEVELS');
+    const foilLabel = `${state.foilFinish.toUpperCase()} FOIL`;
+    const viewLabel = state.compactBinder ? 'COMPACT BINDER' : 'FULL VIEW';
+    if (statusEl) {
+      statusEl.textContent = `SHOWING ${count} / ${total} MYTHICS • ${lvlLabel} • ${foilLabel} • ${viewLabel} • ${state.squad.length}/4 IN SQUAD`;
+    }
+    const isFiltered = state.teamFilter !== 'all' || state.searchQuery.trim().length > 0;
+    if (resetBtn) resetBtn.hidden = !isFiltered;
+  }
+
+  function syncFlipAllBtn() {
+    const btn = document.getElementById('flip-all-btn');
+    if (!btn) return;
+    const scenes = [...document.querySelectorAll('#cards-grid .holo-card-scene')];
+    const allFlipped = scenes.length > 0 && scenes.every((sc) => sc.classList.contains('is-flipped'));
+    btn.textContent = allFlipped ? '🔄 Flip All: Back' : '🔄 Flip All: Front';
+    btn.setAttribute('aria-pressed', String(allFlipped));
+  }
+
+  function setSceneFlipped(scene, inner, cardId, flipped) {
+    scene.classList.remove('is-tilting');
+    inner.style.setProperty('--fy', '0px');
+    inner.style.setProperty('--rx', '0deg');
+    inner.style.setProperty('--ry', '0deg');
+    scene.classList.toggle('is-flipped', flipped);
+    scene.setAttribute('aria-pressed', String(flipped));
+    if (flipped) state.flippedCards.add(cardId);
+    else state.flippedCards.delete(cardId);
+  }
+
   function renderCards() {
     const grid = document.getElementById('cards-grid');
     if (!grid) return;
@@ -561,14 +626,8 @@
     grid.innerHTML = '';
     fxEngines.length = 0;
 
-    const q = state.searchQuery.trim().toLowerCase();
-    const visible = state.cards.filter((c) => {
-      if (state.teamFilter !== 'all' && c.teamKey !== state.teamFilter) return false;
-      if (!q) return true;
-      const evoNames = c.evolutions.map((e) => `${e.stage} ${e.mascotBadge || ''}`).join(' ');
-      const hay = `${c.name} ${c.subtitle} ${c.team} #${c.number} ${c.position} ${c.keywords.join(' ')} ${c.clan} ${c.mascot || ''} ${evoNames}`.toLowerCase();
-      return hay.includes(q);
-    });
+    const visible = getVisibleVaultCards();
+    updateVaultStatus(visible.length);
 
     if (!visible.length) {
       const empty = document.createElement('div');
@@ -579,20 +638,10 @@
       resetBtn.type = 'button';
       resetBtn.className = 'btn btn-gold btn-sm';
       resetBtn.textContent = 'Reset Vault Filters';
-      resetBtn.addEventListener('click', () => {
-        state.teamFilter = 'all';
-        state.searchQuery = '';
-        const searchEl = document.getElementById('vault-search');
-        if (searchEl) searchEl.value = '';
-        document.querySelectorAll('[data-team-filter]').forEach((b) => {
-          const isAll = b.dataset.teamFilter === 'all';
-          b.classList.toggle('active', isAll);
-          b.setAttribute('aria-pressed', String(isAll));
-        });
-        renderCards();
-      });
+      resetBtn.addEventListener('click', resetVaultFilters);
       empty.append(msg, resetBtn);
       grid.appendChild(empty);
+      syncFlipAllBtn();
       return;
     }
 
@@ -623,7 +672,7 @@
             <span class="slab-grade-badge">${card.grade}</span>
           </div>
 
-          <div class="holo-card-scene ${state.liveAnim ? 'is-live-anim' : ''} ${isEvoFlash ? 'is-evolving' : ''}" data-card-id="${card.id}" data-card-idx="${idx}" tabindex="0" role="button" aria-pressed="false" aria-label="Flip ${card.name} number ${card.number} card">
+          <div class="holo-card-scene ${state.liveAnim ? 'is-live-anim' : ''} ${state.flippedCards.has(card.id) ? 'is-flipped' : ''} ${isEvoFlash ? 'is-evolving' : ''}" data-card-id="${card.id}" data-card-idx="${idx}" tabindex="0" role="button" aria-pressed="${state.flippedCards.has(card.id)}" aria-label="Flip ${card.name} number ${card.number} card">
             <div class="evo-burst-ring" aria-hidden="true"></div>
             <div class="holo-card-inner">
               <!-- FRONT -->
@@ -757,12 +806,9 @@
       const fxCanvas = article.querySelector('.card-fx-canvas');
 
       const toggleFlip = () => {
-        scene.classList.remove('is-tilting');
-        inner.style.setProperty('--fy', '0px');
-        inner.style.setProperty('--rx', '0deg');
-        inner.style.setProperty('--ry', '0deg');
-        const flipped = scene.classList.toggle('is-flipped');
-        scene.setAttribute('aria-pressed', String(flipped));
+        const flipped = !scene.classList.contains('is-flipped');
+        setSceneFlipped(scene, inner, card.id, flipped);
+        syncFlipAllBtn();
         AUDIO.playCardFlip();
       };
 
@@ -818,6 +864,7 @@
 
       fxEngines.push(createCardFxEngine(fxCanvas, scene, card.fxTheme, idx, lvl));
     });
+    syncFlipAllBtn();
   }
 
   /* ---------- PER-TEAM & PER-LEVEL 60FPS CARD FX ENGINE ---------- */
@@ -2710,13 +2757,15 @@
 
     document.querySelectorAll('[data-foil-btn]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.body.setAttribute('data-foil', btn.dataset.foilBtn);
+        state.foilFinish = btn.dataset.foilBtn;
+        document.body.setAttribute('data-foil', state.foilFinish);
         document.querySelectorAll('[data-foil-btn]').forEach((b) => {
           b.classList.remove('active');
           b.setAttribute('aria-pressed', 'false');
         });
         btn.classList.add('active');
         btn.setAttribute('aria-pressed', 'true');
+        updateVaultStatus();
         AUDIO.playCardFlip();
       });
     });
@@ -2727,6 +2776,21 @@
       e.currentTarget.setAttribute('aria-pressed', String(state.compactBinder));
       renderCards();
     });
+
+    document.getElementById('flip-all-btn')?.addEventListener('click', () => {
+      const scenes = [...document.querySelectorAll('#cards-grid .holo-card-scene')];
+      if (!scenes.length) return;
+      const targetFlipped = !scenes.every((sc) => sc.classList.contains('is-flipped'));
+      scenes.forEach((sc) => {
+        const inner = sc.querySelector('.holo-card-inner');
+        if (inner) setSceneFlipped(sc, inner, sc.dataset.cardId, targetFlipped);
+      });
+      syncFlipAllBtn();
+      AUDIO.playCardFlip();
+      showToast(targetFlipped ? `🔄 Flipped all ${scenes.length} visible cards to Back Scouting Reports!` : `🔄 Flipped all ${scenes.length} visible cards to Front Artwork!`);
+    });
+
+    document.getElementById('vault-reset-filters-btn')?.addEventListener('click', resetVaultFilters);
 
     const animBtn = document.getElementById('toggle-anim-btn');
     const syncAnimBtn = () => {

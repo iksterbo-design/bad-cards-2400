@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2.8" />
+  <link rel="stylesheet" href="styles.css?v=2.9" />
 </head>
 <body data-foil="native">
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
@@ -185,9 +185,15 @@
 
           <div class="toolbar-group">
             <button id="toggle-view-btn" class="btn btn-ghost btn-sm" type="button" aria-pressed="false">🗂️ Binder View: Full</button>
+            <button id="flip-all-btn" class="btn btn-ghost btn-sm" type="button" aria-pressed="false">🔄 Flip All: Front</button>
             <button id="toggle-anim-btn" class="btn btn-ghost btn-sm" type="button">⏸ Pause Live 3D</button>
             <button id="toggle-slab-btn" class="btn btn-cyan btn-sm" type="button" aria-pressed="false">💎 B.A.D 10 Slab: OFF</button>
           </div>
+        </div>
+
+        <div class="vault-status-row" aria-live="polite">
+          <span id="vault-status-text" class="vault-status-text">SHOWING 9 / 9 MYTHICS &bull; NATIVE FOIL &bull; ALL 9 AT LVL 3 MAX</span>
+          <button id="vault-reset-filters-btn" class="strip-link-btn" type="button" hidden>✕ Reset Filters</button>
         </div>
       </div>
 
@@ -599,8 +605,8 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=2.8"></script>
-  <script src="audio.js?v=2.8"></script>
-  <script src="app.js?v=2.8"></script>
+  <script src="data.js?v=2.9"></script>
+  <script src="audio.js?v=2.9"></script>
+  <script src="app.js?v=2.9"></script>
 </body>
 </html>
