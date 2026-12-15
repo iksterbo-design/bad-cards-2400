@@ -1786,16 +1786,23 @@ body[data-foil="ice"] .holo-rainbow {
 }
 
 @media (max-width: 680px) {
-  .chip { min-block-size: 32px; }
-  .card-mini-btn { min-block-size: 32px; }
-  .nav-actions .btn-sm, .strip-link-btn { min-block-size: 32px; }
+  .section, #hype-wall { scroll-margin-top: 146px; }
+  .chip { min-block-size: 36px; }
+  .card-mini-btn { min-block-size: 36px; }
+  .lvl-pill { min-block-size: 36px; }
+  .battle-evo-btn { min-block-size: 36px; }
+  .toolbar-group .btn-sm { min-block-size: 36px; }
+  .nav-links a { min-block-size: 36px; }
+  .nav-actions .btn-sm, .strip-link-btn { min-block-size: 36px; }
 }
 
 @media (pointer: coarse) {
   .chip { min-block-size: 38px; padding: 0.44rem 0.85rem; }
   .lvl-pill { min-block-size: 38px; padding: 0.44rem 0.34rem; }
   .card-mini-btn { min-block-size: 38px; padding: 0.38rem 0.68rem; }
-  .strip-link-btn { min-block-size: 34px; padding: 0.34rem 0.78rem; }
+  .battle-evo-btn { min-block-size: 38px; }
+  .toolbar-group .btn-sm { min-block-size: 38px; }
+  .strip-link-btn { min-block-size: 36px; padding: 0.34rem 0.78rem; }
 }
 
 .energy-pip.spent { background: rgba(255, 255, 255, 0.03); opacity: 0.25; cursor: not-allowed; }
@@ -1822,6 +1829,12 @@ body[data-foil="ice"] .holo-rainbow {
 .stake-preset-btn {
   padding: 0.28rem 0.65rem;
   font-size: 0.6rem;
+}
+
+.stake-preset-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 .opp-taunt-pill {
@@ -2865,4 +2878,41 @@ dialog.squad-drawer:modal {
   border-color: rgba(168, 85, 247, 0.56);
   color: #e9d5ff;
   box-shadow: 0 0 14px rgba(168, 85, 247, 0.22);
+}
+
+/* Duel Arena Live Tactical Clash Scout Pill */
+.clash-scout-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  max-width: 240px;
+  padding: 0.28rem 0.68rem;
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.3;
+  background: rgba(56, 189, 248, 0.13);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.clash-scout-pill.is-locked {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(34, 197, 94, 0.62);
+  color: #86efac;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.24);
+}
+
+.clash-scout-pill.is-favored {
+  background: rgba(245, 185, 66, 0.15);
+  border-color: rgba(245, 185, 66, 0.55);
+  color: #ffe28a;
+}
+
+.clash-scout-pill.is-danger {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fecaca;
 }

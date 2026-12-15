@@ -2053,19 +2053,35 @@
     renderDuelArena();
   }
 
-  function renderEnergyControls() {
+  function getDuelClashContext() {
     const hero = getHeroCard();
     const heroLvl = getDuelLevel(hero.id);
     const heroEvo = getCardEvoAt(hero, heroLvl);
     const opp = getOpponent();
     const syn = getSquadSynergy();
     const kw = getActiveKeywordBonuses(hero, heroLvl);
-    const revengePwr = state.revengeActive ? 2 : 0;
-    const effPwr = heroEvo.power + syn.bonusPwr + kw.bonusPwr + revengePwr;
+    const effPwr = heroEvo.power + syn.bonusPwr + kw.bonusPwr + (state.revengeActive ? 2 : 0);
     const effOppPwr = Math.max(1, opp.pwr - kw.oppPwrReduce);
-
+    const instant = (!state.instantUsed && state.armedInstantId)
+      ? DATA.instants.find((ins) => ins.id === state.armedInstantId)
+      : null;
+    const bonusAtk = (instant ? instant.bonusAtk : 0) + state.duelBonusAtk + kw.bonusAtk;
     const furyCost = state.furyActive ? 3 : 0;
     const maxStakeAllowed = Math.max(0, state.heroEnergy - furyCost);
+    return { hero, heroLvl, heroEvo, opp, syn, kw, effPwr, effOppPwr, instant, bonusAtk, furyCost, maxStakeAllowed };
+  }
+
+  function computeClashScout(effPwr, bonusAtk, effOppPwr, oppEnergy, projected) {
+    const oppMinAtk = effOppPwr;
+    const oppMaxAtk = effOppPwr * (1 + oppEnergy);
+    const minOppWinStake = Math.floor(projected / effOppPwr);
+    const lockStake = Math.max(0, Math.ceil((oppMaxAtk - bonusAtk) / effPwr) - 1);
+    const isLockedWin = minOppWinStake > oppEnergy;
+    return { oppMinAtk, oppMaxAtk, minOppWinStake, lockStake, isLockedWin };
+  }
+
+  function renderEnergyControls() {
+    const { heroEvo, syn, kw, effPwr, effOppPwr, instant, bonusAtk, maxStakeAllowed } = getDuelClashContext();
     if (state.stake > maxStakeAllowed) state.stake = maxStakeAllowed;
 
     const slider = document.getElementById('stake-slider');
@@ -2075,20 +2091,22 @@
     const oppPwrEl = document.getElementById('opp-pwr-val');
     if (oppPwrEl) oppPwrEl.textContent = kw.oppPwrReduce > 0 ? `${effOppPwr} (-${kw.oppPwrReduce})` : String(effOppPwr);
 
+    const projected = effPwr * (1 + state.stake) + bonusAtk;
+    const projDmg = heroEvo.dmg + syn.bonusDmg + kw.bonusDmg + (state.furyActive ? 2 : 0);
+    const scout = computeClashScout(effPwr, bonusAtk, effOppPwr, state.oppEnergy, projected);
+
+    slider.setAttribute('aria-valuetext', `${state.stake} Hype Energy, ${projected} projected attack`);
+
     document.querySelectorAll('.stake-preset-btn').forEach((btn) => {
       const raw = btn.dataset.stakePreset;
-      const val = raw === 'max' ? maxStakeAllowed : Number(raw);
+      const val = raw === 'max' ? maxStakeAllowed : (raw === 'lock' ? scout.lockStake : Number(raw));
+      if (raw === 'lock') btn.textContent = `🎯 Lock (${val})`;
       const isValid = val <= maxStakeAllowed && !state.duelOver;
       const isSelected = isValid && state.stake === val;
       btn.disabled = !isValid;
       btn.classList.toggle('active', isSelected);
       btn.setAttribute('aria-pressed', String(isSelected));
     });
-
-    const instant = DATA.instants.find((ins) => ins.id === state.armedInstantId);
-    const bonusAtk = (instant ? instant.bonusAtk : 0) + state.duelBonusAtk + kw.bonusAtk;
-    const projected = effPwr * (1 + state.stake) + bonusAtk;
-    const projDmg = heroEvo.dmg + syn.bonusDmg + kw.bonusDmg + (state.furyActive ? 2 : 0);
 
     document.getElementById('hero-pwr-val').textContent = String(effPwr);
     document.getElementById('hero-dmg-val').textContent = String(projDmg);
@@ -2100,6 +2118,29 @@
     } else {
       document.getElementById('hero-atk-readout').textContent = String(projected);
       document.getElementById('hero-atk-sub').textContent = `Projected: ${effPwr} × (1 + ${state.stake} NRG)${bonusAtk ? ` + ${bonusAtk}` : ''}`;
+      const oppSubEl = document.getElementById('opp-atk-sub');
+      if (oppSubEl) oppSubEl.textContent = `Range: ${scout.oppMinAtk}–${scout.oppMaxAtk} ATK (0–${state.oppEnergy} NRG)`;
+    }
+
+    const scoutPill = document.getElementById('clash-scout-pill');
+    if (scoutPill) {
+      if (state.duelOver) {
+        scoutPill.hidden = true;
+        scoutPill.textContent = '';
+      } else {
+        scoutPill.hidden = false;
+        scoutPill.className = 'clash-scout-pill';
+        if (scout.isLockedWin) {
+          scoutPill.classList.add('is-locked');
+          scoutPill.textContent = `🛡️ LOCKED WIN • OPP MAX ${scout.oppMaxAtk} ATK`;
+        } else if (scout.minOppWinStake === 0) {
+          scoutPill.classList.add('is-danger');
+          scoutPill.textContent = `⚠️ TRAILING AT 0 NRG • NEED +${effOppPwr - projected} ATK`;
+        } else {
+          if (scout.minOppWinStake > Math.ceil(state.oppEnergy / 2)) scoutPill.classList.add('is-favored');
+          scoutPill.textContent = `🎯 OPP NEEDS ${scout.minOppWinStake}+ NRG TO BEAT ${projected}`;
+        }
+      }
     }
 
     const kwHint = document.getElementById('keyword-active-hint');
@@ -2869,10 +2910,15 @@
     document.querySelectorAll('.stake-preset-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (state.duelOver) return;
-        const furyCost = state.furyActive ? 3 : 0;
-        const maxAllowed = Math.max(0, state.heroEnergy - furyCost);
+        const { effPwr, effOppPwr, bonusAtk, maxStakeAllowed } = getDuelClashContext();
         const raw = btn.dataset.stakePreset;
-        state.stake = raw === 'max' ? maxAllowed : Math.min(maxAllowed, Number(raw));
+        if (raw === 'lock') {
+          const { lockStake } = computeClashScout(effPwr, bonusAtk, effOppPwr, state.oppEnergy, 0);
+          if (lockStake > maxStakeAllowed) return;
+          state.stake = lockStake;
+        } else {
+          state.stake = raw === 'max' ? maxStakeAllowed : Math.min(maxStakeAllowed, Number(raw));
+        }
         AUDIO.playCardFlip();
         renderEnergyControls();
       });
