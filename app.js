@@ -1652,6 +1652,7 @@
         if (!state.squad.includes(state.inspectCardId)) {
           state.squad = [state.inspectCardId, ...state.squad].slice(0, 4);
           saveSquad();
+          renderCards();
         }
         state.heroId = state.inspectCardId;
         resetDuelMatch();
@@ -1704,61 +1705,80 @@
     return computeSquadSynergy(state.hand);
   }
 
-  function getActiveKeywordBonuses(card, duelLvl) {
-    const kw = card.keywords || [];
-    let bonusPwr = 0;
-    let bonusAtk = 0;
-    let bonusDmg = 0;
-    let dmgReduce = 0;
-    let oppPwrReduce = 0;
-    let drainOnWin = 0;
-    let extraShieldBreak = 0;
-    let shieldBreakBonusDmg = 0;
-    const notes = [];
+  const KEYWORD_RULES = {
+    Blitz: { hint: '+4 ATK R1', check: () => state.round === 1, apply: (b) => { b.bonusAtk += 4; } },
+    Haste: { hint: '+4 ATK R1', check: () => state.round === 1, apply: (b) => { b.bonusAtk += 4; } },
+    Flying: { hint: '+2 ATK', check: () => true, apply: (b) => { b.bonusAtk += 2; } },
+    Clutch: { hint: '+5 ATK R3-4', check: () => state.round >= 3, apply: (b) => { b.bonusAtk += 5; } },
+    Gunslinger: { hint: '+6 ATK @2+ NRG', check: () => state.stake >= 2, apply: (b) => { b.bonusAtk += 6; } },
+    Launch: { hint: '+6 ATK @2+ NRG', check: () => state.stake >= 2, apply: (b) => { b.bonusAtk += 6; } },
+    Precision: { hint: '+3 ATK', check: () => true, apply: (b) => { b.bonusAtk += 3; } },
+    Dynasty: { hint: '+1 DMG after win', check: () => state.roundHistory.some((r) => r.won), apply: (b) => { b.bonusDmg += 1; } },
+    Ward: { hint: '-1 Taken DMG', check: () => true, apply: (b) => { b.dmgReduce += 1; } },
+    Blizzard: { hint: '-1 Opp PWR', check: () => true, apply: (b) => { b.oppPwrReduce += 1; } },
+    Trample: { hint: '+1 DMG @10+ win', armed: true, check: () => false, apply: (b) => { b.hasTrample = true; } },
+    'Double Strike': { hint: '+1 Shield @15+ win', armed: true, check: () => false, apply: (b) => { b.extraShieldBreak += 1; } },
+    Menace: { hint: '+3 ATK vs <Max LP', check: () => state.oppHp < state.oppMaxHp, apply: (b) => { b.bonusAtk += 3; } },
+    Intimidate: { hint: '-1 Opp NRG on win', armed: true, check: () => false, apply: (b) => { b.drainOnWin += 1; } },
+    Commander: { hint: '+1 Squad PWR', check: () => true, apply: () => {} },
+    Vigilance: { hint: '-1 Taken @+MEM', check: () => state.memory > 0, apply: (b) => { b.dmgReduce += 1; } },
+    Comeback: { hint: '+2 PWR trailing', check: () => state.heroHp < state.oppHp || state.heroShields < state.oppShields, apply: (b) => { b.bonusPwr += 2; } },
+    'Star Power': { hint: '+4 ATK @Fury/3+ NRG', check: () => state.furyActive || state.stake >= 3, apply: (b) => { b.bonusAtk += 4; } },
+    'Ice Veins': { hint: '+4 ATK @0-1 NRG', check: () => state.stake <= 1, apply: (b) => { b.bonusAtk += 4; } },
+    'Hail Mary': { hint: '+7 ATK R4', check: () => state.round === 4, apply: (b) => { b.bonusAtk += 7; } },
+    'Boss Mode': { hint: '+1 PWR vs 9+ PWR', check: (oppPwr) => oppPwr >= 9, apply: (b) => { b.bonusPwr += 1; } },
+    'Lambeau Leap': { hint: '+5 ATK @≤2 Shields', check: () => state.oppShields <= 2, apply: (b) => { b.bonusAtk += 5; } }
+  };
 
-    if ((kw.includes('Haste') || kw.includes('Blitz')) && state.round === 1) {
-      bonusAtk += 4;
-      notes.push('Haste/Blitz (+4 ATK R1)');
-    }
-    if ((kw.includes('Gunslinger') || kw.includes('Launch')) && state.stake >= 2) {
-      bonusAtk += 6;
-      notes.push('Gunslinger/Launch (+6 ATK)');
-    }
-    if (kw.includes('Ward')) {
-      dmgReduce += 1;
-      notes.push('Ward (-1 Incoming DMG)');
-    }
-    if (kw.includes('Double Strike')) {
-      extraShieldBreak += 1;
-      notes.push('Double Strike (+1 Shield Break on 15+ win)');
-    }
-    if (kw.includes('Menace') || kw.includes('Intimidate')) {
-      drainOnWin += 1;
-      notes.push('Intimidate (-1 Opp NRG on win)');
-    }
+  function getActiveKeywordBonuses(card, duelLvl, oppBasePwr) {
+    const kw = card.keywords || [];
+    const baseOppPwr = typeof oppBasePwr === 'number' ? oppBasePwr : getOpponent().pwr;
+    const b = {
+      bonusPwr: 0,
+      bonusAtk: 0,
+      bonusDmg: 0,
+      dmgReduce: 0,
+      oppPwrReduce: 0,
+      drainOnWin: 0,
+      extraShieldBreak: 0,
+      shieldBreakBonusDmg: 0,
+      hasTrample: false,
+      notes: [],
+      chips: []
+    };
+
+    kw.forEach((name) => {
+      const rule = KEYWORD_RULES[name];
+      if (!rule) return;
+      const live = Boolean(rule.check(baseOppPwr));
+      if (live || rule.armed) rule.apply(b);
+      if (live) b.notes.push(`${name} (${rule.hint})`);
+      else if (rule.armed) b.notes.push(`${name} (${rule.hint})`);
+      b.chips.push({ name, hint: rule.hint, live, armed: Boolean(rule.armed) });
+    });
 
     // Inherited Digimon passives stacked when evolved above L1
     if (duelLvl >= 2) {
-      if (card.id === 'karl-danger') { bonusPwr += 1; notes.push('Inherited L1 (+1 Blitz PWR)'); }
-      if (card.id === 'jared-jroc') { bonusAtk += 4; notes.push('Inherited L1 (+4 Haste ATK)'); }
-      if (card.id === 'isaiah-little-bill') { notes.push('Inherited L1 (+1 NRG on Evolve)'); }
-      if (card.id === 'tyler-davis') { dmgReduce += 1; notes.push('Inherited L1 (Ward -1 DMG)'); }
-      if (card.id === 'tavaris-too-too') { bonusDmg += 1; notes.push('Inherited L1 (+1 Clash DMG)'); }
-      if (card.id === 'shawn-elon' && state.stake >= 2) { notes.push('Inherited L1 (+1 NRG Refund)'); }
-      if (card.id === 'jerry-mack') { bonusAtk += 5; notes.push('Inherited L1 (+5 Gunslinger ATK)'); }
-      if (card.id === 'david-da-boss') { oppPwrReduce += 1; notes.push('Inherited L1 (-1 Opp PWR)'); }
-      if (card.id === 'justin-porky') { bonusAtk += 4; notes.push('Inherited L1 (+4 Lambeau Haste)'); }
+      if (card.id === 'karl-danger') { b.bonusPwr += 1; b.notes.push('Inherited L1 (+1 Blitz PWR)'); }
+      if (card.id === 'jared-jroc') { b.bonusAtk += 4; b.notes.push('Inherited L1 (+4 Haste ATK)'); }
+      if (card.id === 'isaiah-little-bill') { b.notes.push('Inherited L1 (+1 NRG on Evolve)'); }
+      if (card.id === 'tyler-davis') { b.dmgReduce += 1; b.notes.push('Inherited L1 (Ward -1 DMG)'); }
+      if (card.id === 'tavaris-too-too') { b.bonusDmg += 1; b.notes.push('Inherited L1 (+1 Clash DMG)'); }
+      if (card.id === 'shawn-elon' && state.stake >= 2) { b.notes.push('Inherited L1 (+1 NRG Refund)'); }
+      if (card.id === 'jerry-mack') { b.bonusAtk += 5; b.notes.push('Inherited L1 (+5 Gunslinger ATK)'); }
+      if (card.id === 'david-da-boss') { b.oppPwrReduce += 1; b.notes.push('Inherited L1 (-1 Opp PWR)'); }
+      if (card.id === 'justin-porky') { b.bonusAtk += 4; b.notes.push('Inherited L1 (+4 Lambeau Haste)'); }
     }
     if (duelLvl >= 3) {
-      if (card.id === 'karl-danger') { drainOnWin += 1; notes.push('Inherited L2 (-1 Opp NRG)'); }
-      if (card.id === 'jared-jroc' || card.id === 'jerry-mack' || card.id === 'justin-porky') { bonusDmg += 1; notes.push('Inherited L2 (+1 DMG)'); }
-      if (card.id === 'isaiah-little-bill') { bonusPwr += 1; notes.push('Inherited L2 (+1 Army of 11 PWR)'); }
-      if (card.id === 'tyler-davis') { dmgReduce += 1; notes.push('Inherited L2 (Midway Wall -1 DMG)'); }
-      if (card.id === 'tavaris-too-too') { extraShieldBreak += 1; notes.push('Inherited L2 (Double Strike)'); }
-      if (card.id === 'shawn-elon') { bonusAtk += 6; notes.push('Inherited L2 (+6 Hyperloop ATK)'); }
-      if (card.id === 'david-da-boss') { shieldBreakBonusDmg += 1; notes.push('Inherited L2 (+1 DMG on Shield Break)'); }
+      if (card.id === 'karl-danger') { b.drainOnWin += 1; b.notes.push('Inherited L2 (-1 Opp NRG)'); }
+      if (card.id === 'jared-jroc' || card.id === 'jerry-mack' || card.id === 'justin-porky') { b.bonusDmg += 1; b.notes.push('Inherited L2 (+1 DMG)'); }
+      if (card.id === 'isaiah-little-bill') { b.bonusPwr += 1; b.notes.push('Inherited L2 (+1 Army of 11 PWR)'); }
+      if (card.id === 'tyler-davis') { b.dmgReduce += 1; b.notes.push('Inherited L2 (Midway Wall -1 DMG)'); }
+      if (card.id === 'tavaris-too-too') { b.extraShieldBreak += 1; b.notes.push('Inherited L2 (Double Strike)'); }
+      if (card.id === 'shawn-elon') { b.bonusAtk += 6; b.notes.push('Inherited L2 (+6 Hyperloop ATK)'); }
+      if (card.id === 'david-da-boss') { b.shieldBreakBonusDmg += 1; b.notes.push('Inherited L2 (+1 DMG on Shield Break)'); }
     }
-    return { bonusPwr, bonusAtk, bonusDmg, dmgReduce, oppPwrReduce, drainOnWin, extraShieldBreak, shieldBreakBonusDmg, notes };
+    return b;
   }
 
   /* ---------- TACTICAL 4-ROUND DIGIMON × URBAN RIVALS DUEL ENGINE ---------- */
@@ -1994,6 +2014,36 @@
     state.lastSecurityEvents.push({ defender, icon: pick.icon, name: pick.name, effectText });
   }
 
+  function finalizeDuelMatch(heroWon, opp, hero) {
+    const banner = document.getElementById('round-result-banner');
+    state.duelOver = true;
+    state.matchOutcome = { heroWon, xpEarned: heroWon ? 60 : 0 };
+    if (heroWon) {
+      state.profile.wins += 1;
+      state.profile.streak += 1;
+      saveProfile();
+      awardXp(60);
+      unlockTrophy('first-win');
+      AUDIO.playMythicFanfare();
+      launchFireworks(6);
+      if (banner) {
+        banner.textContent = `🏆 MATCH VICTORY! (+60 XP • ${state.heroHp} LP / ${state.heroShields}🛡️)`;
+        banner.className = 'round-banner win';
+      }
+      appendDuelLog(`🏆 MATCH VICTORY! ${hero.name} seals the win (${state.heroHp} Life / ${state.heroShields} Shields vs ${state.oppHp} Life / ${state.oppShields} Shields)! +60 XP!`);
+      showToast(`🏆 DUEL VICTORY! +60 XP (Streak: ${state.profile.streak})`);
+    } else {
+      state.profile.streak = 0;
+      saveProfile();
+      renderProfileBar();
+      if (banner) {
+        banner.textContent = `💥 MATCH DEFEAT — RUN IT BACK!`;
+        banner.className = 'round-banner loss';
+      }
+      appendDuelLog(`😮 ${opp.name} took the match! Tap Rematch or Next Challenger to run it back!`);
+    }
+  }
+
   function digivolveActiveHero() {
     if (state.duelOver || state.duelFormat !== 'ascension') return;
     const hero = getHeroCard();
@@ -2050,6 +2100,9 @@
     showToast(`🧬 ${hero.shortName} ASCENDED TO LVL ${nextLvl}: ${nextEvo.stage.toUpperCase()}!`);
     unlockTrophy('mid-match-evo');
     awardXp(25);
+    if (state.oppShields <= 0) {
+      finalizeDuelMatch(true, getOpponent(), hero);
+    }
     renderDuelArena();
   }
 
@@ -2059,7 +2112,7 @@
     const heroEvo = getCardEvoAt(hero, heroLvl);
     const opp = getOpponent();
     const syn = getSquadSynergy();
-    const kw = getActiveKeywordBonuses(hero, heroLvl);
+    const kw = getActiveKeywordBonuses(hero, heroLvl, opp.pwr);
     const effPwr = heroEvo.power + syn.bonusPwr + kw.bonusPwr + (state.revengeActive ? 2 : 0);
     const effOppPwr = Math.max(1, opp.pwr - kw.oppPwrReduce);
     const instant = (!state.instantUsed && state.armedInstantId)
@@ -2143,6 +2196,17 @@
       }
     }
 
+    const kwChipsEl = document.getElementById('hero-keyword-chips');
+    if (kwChipsEl) {
+      kwChipsEl.innerHTML = kw.chips
+        .map((c) => {
+          const cls = c.live ? 'is-live' : (c.armed ? 'is-armed' : '');
+          const icon = c.live ? '⚡' : (c.armed ? '🎯' : '•');
+          return `<span class="duel-kw-chip ${cls}" title="${c.name}: ${c.hint}">${icon} ${c.name} <small>${c.hint}</small></span>`;
+        })
+        .join('');
+    }
+
     const kwHint = document.getElementById('keyword-active-hint');
     if (kwHint) kwHint.textContent = kw.notes.length ? `✨ Active: ${kw.notes.join(' • ')}` : '';
 
@@ -2214,7 +2278,7 @@
   function renderDuelRecap(opp) {
     const panel = document.getElementById('duel-recap-panel');
     if (!panel) return;
-    if (!state.duelOver || !state.roundHistory.length) {
+    if (!state.duelOver) {
       panel.hidden = true;
       panel.classList.remove('is-victory', 'is-defeat');
       panel.innerHTML = '';
@@ -2222,7 +2286,9 @@
     }
 
     const won = Boolean(state.matchOutcome && state.matchOutcome.heroWon);
-    const mvp = state.roundHistory.reduce((best, r) => (r.heroAtk > best.heroAtk ? r : best), state.roundHistory[0]);
+    const mvp = state.roundHistory.length
+      ? state.roundHistory.reduce((best, r) => (r.heroAtk > best.heroAtk ? r : best), state.roundHistory[0])
+      : { heroName: getHeroCard().shortName, heroAtk: 0 };
     const roundsHtml = state.roundHistory
       .map((r) => `
         <li class="recap-round-pill ${r.won ? 'win' : 'loss'}">
@@ -2283,8 +2349,18 @@
 
     document.getElementById('duel-round-label').textContent = state.duelOver ? 'MATCH COMPLETE' : `ROUND ${state.round} / ${state.maxRounds}`;
     document.querySelectorAll('#round-dashes .round-dash').forEach((d, i) => {
-      d.classList.toggle('done', i + 1 < state.round || state.duelOver);
-      d.classList.toggle('active', !state.duelOver && i + 1 === state.round);
+      const rNum = i + 1;
+      const rec = state.roundHistory.find((r) => r.round === rNum);
+      d.classList.remove('done', 'win', 'loss', 'active');
+      if (rec) {
+        d.classList.add('done', rec.won ? 'win' : 'loss');
+        d.textContent = `R${rNum} ${rec.won ? '✓' : '✕'}`;
+      } else if (!state.duelOver && rNum === state.round) {
+        d.classList.add('active');
+        d.textContent = `R${rNum}`;
+      } else {
+        d.textContent = `R${rNum}`;
+      }
     });
 
     document.getElementById('hero-energy-val').textContent = String(state.heroEnergy);
@@ -2491,7 +2567,7 @@
     const heroEvo = getCardEvoAt(hero, heroLvl);
     const opp = getOpponent();
     const syn = getSquadSynergy();
-    const kw = getActiveKeywordBonuses(hero, heroLvl);
+    const kw = getActiveKeywordBonuses(hero, heroLvl, opp.pwr);
 
     const effOppPwr = Math.max(1, opp.pwr - kw.oppPwrReduce);
     const oppStake = computeSmartOppStake(opp, effOppPwr);
@@ -2537,6 +2613,7 @@
     if (heroAtk >= oppAtk) {
       roundWon = true;
       let dealt = heroEvo.dmg + syn.bonusDmg + kw.bonusDmg + (state.furyActive ? 2 : 0);
+      if (kw.hasTrample && heroAtk - oppAtk >= 10) dealt += 1;
       state.revengeActive = false;
       if (kw.drainOnWin > 0) state.oppEnergy = Math.max(0, state.oppEnergy - kw.drainOnWin);
       shiftMemory(1);
@@ -2633,29 +2710,8 @@
     const koLoss = state.heroHp <= 0 || state.heroShields <= 0;
 
     if (koVictory || koLoss || state.round >= state.maxRounds) {
-      state.duelOver = true;
       const heroWon = koVictory || (!koLoss && (state.heroHp > state.oppHp || (state.heroHp === state.oppHp && state.heroShields >= state.oppShields)));
-      state.matchOutcome = { heroWon, xpEarned: heroWon ? 60 : 0 };
-      if (heroWon) {
-        state.profile.wins += 1;
-        state.profile.streak += 1;
-        saveProfile();
-        awardXp(60);
-        unlockTrophy('first-win');
-        AUDIO.playMythicFanfare();
-        launchFireworks(6);
-        banner.textContent = `🏆 MATCH VICTORY! (+60 XP • ${state.heroHp} LP / ${state.heroShields}🛡️)`;
-        banner.className = 'round-banner win';
-        appendDuelLog(`🏆 MATCH VICTORY! ${hero.name} seals the win (${state.heroHp} Life / ${state.heroShields} Shields vs ${state.oppHp} Life / ${state.oppShields} Shields)! +60 XP!`);
-        showToast(`🏆 DUEL VICTORY! +60 XP (Streak: ${state.profile.streak})`);
-      } else {
-        state.profile.streak = 0;
-        saveProfile();
-        renderProfileBar();
-        banner.textContent = `💥 MATCH DEFEAT — RUN IT BACK!`;
-        banner.className = 'round-banner loss';
-        appendDuelLog(`😮 ${opp.name} took the match! Tap Rematch or Next Challenger to run it back!`);
-      }
+      finalizeDuelMatch(heroWon, opp, hero);
     } else {
       state.round += 1;
       // Memory Gauge grants bonus next-round NRG!

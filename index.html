@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.0" />
+  <link rel="stylesheet" href="styles.css?v=3.1" />
 </head>
 <body data-foil="native">
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
@@ -217,11 +217,11 @@
         <div class="duel-hud">
           <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
             <span style="font-family:var(--font-display);font-size:0.72rem;color:var(--bad-gold-hot);" id="duel-round-label">ROUND 1 / 4</span>
-            <div class="round-dashes" id="round-dashes" aria-hidden="true">
-              <span class="round-dash active"></span>
-              <span class="round-dash"></span>
-              <span class="round-dash"></span>
-              <span class="round-dash"></span>
+            <div class="round-dashes" id="round-dashes" role="group" aria-label="4-round match scoreboard">
+              <span class="round-dash active">R1</span>
+              <span class="round-dash">R2</span>
+              <span class="round-dash">R3</span>
+              <span class="round-dash">R4</span>
             </div>
           </div>
 
@@ -273,6 +273,7 @@
             <img id="battle-hero-img" class="fighter-avatar" src="assets/card-justin-porky.jpg" alt="Your fighter" decoding="async" />
             <div id="battle-hero-name" class="fighter-name">JUSTIN aka PORKY! #80</div>
             <div id="battle-hero-mascot" class="duel-mascot-tag">LVL 1 • ROOKIE</div>
+            <div id="hero-keyword-chips" class="duel-kw-row" aria-label="Active fighter keywords"></div>
             <div id="battle-evo-bar" class="battle-evo-bar"></div>
             <div id="hero-inherited-stack" class="inherited-stack"></div>
             <div class="fighter-stat-badges">
@@ -609,6 +610,6 @@
 
   <script src="data.js?v=2.9"></script>
   <script src="audio.js?v=2.9"></script>
-  <script src="app.js?v=3.0"></script>
+  <script src="app.js?v=3.1"></script>
 </body>
 </html>

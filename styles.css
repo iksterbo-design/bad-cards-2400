@@ -28,7 +28,7 @@
   padding: 0;
 }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; }
 
 body {
   min-height: 100vh;
@@ -276,7 +276,7 @@ body {
 }
 
 .btn:active { transform: scale(0.96); }
-:where(.btn, .chip, .lvl-pill, .card-mini-btn, .hand-card-btn, .fury-btn, .battle-evo-btn, .energy-pip, .evo-trio-card, .strip-link-btn, .stake-slider, .squad-bench-btn):focus-visible {
+:where(.btn, .chip, .lvl-pill, .card-mini-btn, .hand-card-btn, .fury-btn, .battle-evo-btn, .energy-pip, .evo-trio-card, .strip-link-btn, .stake-slider, .squad-bench-btn, .nav-links a, .brand-lockup, .pack-foil-bag):focus-visible {
   outline: 2.5px solid #ffe28a;
   outline-offset: 2px;
 }
@@ -1585,16 +1585,38 @@ body[data-foil="ice"] .holo-rainbow {
   margin-bottom: 1.2rem;
 }
 
-.round-dashes { display: flex; align-items: center; gap: 0.45rem; }
+.round-dashes { display: flex; align-items: center; gap: 0.36rem; flex-wrap: wrap; }
 .round-dash {
-  width: 28px;
-  height: 7px;
+  min-width: 34px;
+  padding: 0.14rem 0.42rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.15);
-  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #94a3b8;
+  text-align: center;
+  line-height: 1.25;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, color 0.25s ease;
 }
-.round-dash.done { background: var(--emerald); }
-.round-dash.active { background: var(--bad-gold); box-shadow: 0 0 12px var(--bad-gold); }
+.round-dash.done,
+.round-dash.win {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(34, 197, 94, 0.62);
+  color: #86efac;
+}
+.round-dash.loss {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.58);
+  color: #fca5a5;
+}
+.round-dash.active {
+  background: linear-gradient(135deg, rgba(255, 226, 138, 0.25), rgba(245, 185, 66, 0.22));
+  border-color: var(--bad-gold);
+  color: var(--bad-gold-hot);
+  box-shadow: 0 0 12px rgba(245, 185, 66, 0.42);
+}
 
 .energy-counters {
   display: flex;
@@ -1786,6 +1808,7 @@ body[data-foil="ice"] .holo-rainbow {
 }
 
 @media (max-width: 680px) {
+  html { scroll-padding-top: 146px; }
   .section, #hype-wall { scroll-margin-top: 146px; }
   .chip { min-block-size: 36px; }
   .card-mini-btn { min-block-size: 36px; }
@@ -2915,4 +2938,41 @@ dialog.squad-drawer:modal {
   background: rgba(239, 68, 68, 0.16);
   border-color: rgba(239, 68, 68, 0.55);
   color: #fecaca;
+}
+
+/* Active Fighter Keyword Mastery Chips */
+.duel-kw-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.34rem;
+  margin: 0.38rem 0 0.42rem;
+}
+
+.duel-kw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  padding: 0.16rem 0.48rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.25;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #94a3b8;
+}
+
+.duel-kw-chip.is-live {
+  background: rgba(245, 185, 66, 0.16);
+  border-color: rgba(245, 185, 66, 0.62);
+  color: #ffe28a;
+  box-shadow: 0 0 10px rgba(245, 185, 66, 0.22);
+}
+
+.duel-kw-chip.is-armed {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
 }
