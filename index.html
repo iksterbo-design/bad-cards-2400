@@ -6,6 +6,7 @@
   <title>B.A.D CARDS 2400 — Interactive 3D Mythic Collector Vault &amp; Duel Arena</title>
   <meta name="description" content="Official Build a Dream (B.A.D) Cards 2400 interactive 3D holographic NFL collector vault, 4-card squad deck builder, pack ripper, and tactical Hype Energy duel arena." />
   <meta name="theme-color" content="#07090f" />
+  <link rel="canonical" href="https://iksterbo-design.github.io/bad-cards-2400/" />
 
   <!-- OpenGraph & Social Preview Metadata (Flagship Pro Share Cards) -->
   <meta property="og:type" content="website" />
@@ -22,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.1" />
+  <link rel="stylesheet" href="styles.css?v=3.2" />
 </head>
 <body data-foil="native">
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
@@ -162,6 +163,14 @@
             <button class="chip" data-team-filter="patriots" type="button" aria-pressed="false">🚀 Patriots (1)</button>
           </div>
           <div class="toolbar-group">
+            <label class="toolbar-label" for="vault-sort">SORT:</label>
+            <select id="vault-sort" class="select-input vault-sort-select" aria-label="Sort cards">
+              <option value="roster">Roster Order</option>
+              <option value="power">Highest Duel Power</option>
+              <option value="dmg">Highest Clash DMG</option>
+              <option value="atk">Highest ATK</option>
+              <option value="number">Jersey #</option>
+            </select>
             <input id="vault-search" class="search-input" type="search" placeholder="Search player, #, mascot..." aria-label="Search cards" />
           </div>
         </div>
@@ -592,17 +601,24 @@
           <button class="btn btn-ghost btn-sm" type="submit" autofocus aria-label="Close comparator">✕ Close</button>
         </form>
       </div>
-      <div class="form-row-2">
+      <div class="compare-controls-row">
         <div>
-          <label class="field-label" for="compare-select-a">CARD A</label>
+          <label class="field-label" for="compare-select-a">CARD A (YOUR CORNER)</label>
           <select id="compare-select-a" class="select-input"></select>
         </div>
+        <div class="compare-swap-wrap">
+          <button id="compare-swap-btn" class="btn btn-ghost btn-sm" type="button" aria-label="Swap Card A and Card B">⇄ Swap</button>
+        </div>
         <div>
-          <label class="field-label" for="compare-select-b">CARD B</label>
+          <label class="field-label" for="compare-select-b">CARD B (CHALLENGER)</label>
           <select id="compare-select-b" class="select-input"></select>
         </div>
       </div>
+      <div id="compare-verdict-banner" class="compare-verdict-banner" aria-live="polite"></div>
       <div id="compare-grid" class="compare-grid"></div>
+      <div class="compare-footer-actions">
+        <button id="compare-duel-btn" class="btn btn-gold" type="button">⚔️ Duel This Matchup (A vs B)</button>
+      </div>
     </div>
   </dialog>
 
@@ -610,6 +626,6 @@
 
   <script src="data.js?v=2.9"></script>
   <script src="audio.js?v=2.9"></script>
-  <script src="app.js?v=3.1"></script>
+  <script src="app.js?v=3.2"></script>
 </body>
 </html>

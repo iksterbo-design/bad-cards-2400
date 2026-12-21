@@ -57,6 +57,7 @@
   const state = {
     cards: DATA.cards,
     teamFilter: 'all',
+    vaultSort: 'roster',
     searchQuery: '',
     foilFinish: 'native',
     compactBinder: false,
@@ -64,6 +65,8 @@
     liveAnim: !prefersReducedMotion,
     inspectCardId: null,
     inspectEvoIdx: 2,
+    compareLvlA: null,
+    compareLvlB: null,
     squad: initialSquad,
     cardLevels: initialLevels,
     profile: initialProfile,
@@ -560,20 +563,40 @@
 
   function getVisibleVaultCards() {
     const q = state.searchQuery.trim().toLowerCase();
-    return state.cards.filter((c) => {
+    const filtered = state.cards.filter((c) => {
       if (state.teamFilter !== 'all' && c.teamKey !== state.teamFilter) return false;
       if (!q) return true;
       const evoNames = c.evolutions.map((e) => `${e.stage} ${e.mascotBadge || ''}`).join(' ');
       const hay = `${c.name} ${c.subtitle} ${c.team} #${c.number} ${c.position} ${c.keywords.join(' ')} ${c.clan} ${c.mascot || ''} ${evoNames}`.toLowerCase();
       return hay.includes(q);
     });
+    if (state.vaultSort === 'power') {
+      return [...filtered].sort((a, b) => getCardEvo(b).power - getCardEvo(a).power || getCardEvo(b).dmg - getCardEvo(a).dmg);
+    }
+    if (state.vaultSort === 'dmg') {
+      return [...filtered].sort((a, b) => getCardEvo(b).dmg - getCardEvo(a).dmg || getCardEvo(b).power - getCardEvo(a).power);
+    }
+    if (state.vaultSort === 'atk') {
+      return [...filtered].sort((a, b) => {
+        const atkB = Math.round(b.atk * (getCardEvo(b).atkMult || 1));
+        const atkA = Math.round(a.atk * (getCardEvo(a).atkMult || 1));
+        return atkB - atkA;
+      });
+    }
+    if (state.vaultSort === 'number') {
+      return [...filtered].sort((a, b) => Number(a.number) - Number(b.number));
+    }
+    return filtered;
   }
 
   function resetVaultFilters() {
     state.teamFilter = 'all';
+    state.vaultSort = 'roster';
     state.searchQuery = '';
     const searchEl = document.getElementById('vault-search');
     if (searchEl) searchEl.value = '';
+    const sortEl = document.getElementById('vault-sort');
+    if (sortEl) sortEl.value = 'roster';
     document.querySelectorAll('[data-team-filter]').forEach((b) => {
       const isAll = b.dataset.teamFilter === 'all';
       b.classList.toggle('active', isAll);
@@ -592,10 +615,12 @@
     const lvlLabel = sameLvl === 3 ? 'ALL AT LVL 3 MAX' : (sameLvl ? `ALL AT LVL ${sameLvl}` : 'MIXED LEVELS');
     const foilLabel = `${state.foilFinish.toUpperCase()} FOIL`;
     const viewLabel = state.compactBinder ? 'COMPACT BINDER' : 'FULL VIEW';
+    const sortLabels = { roster: '', power: ' • SORT: PWR', dmg: ' • SORT: DMG', atk: ' • SORT: ATK', number: ' • SORT: #JERSEY' };
+    const sortLabel = sortLabels[state.vaultSort] || '';
     if (statusEl) {
-      statusEl.textContent = `SHOWING ${count} / ${total} MYTHICS • ${lvlLabel} • ${foilLabel} • ${viewLabel} • ${state.squad.length}/4 IN SQUAD`;
+      statusEl.textContent = `SHOWING ${count} / ${total} MYTHICS • ${lvlLabel} • ${foilLabel} • ${viewLabel}${sortLabel} • ${state.squad.length}/4 IN SQUAD`;
     }
-    const isFiltered = state.teamFilter !== 'all' || state.searchQuery.trim().length > 0;
+    const isFiltered = state.teamFilter !== 'all' || state.searchQuery.trim().length > 0 || state.vaultSort !== 'roster';
     if (resetBtn) resetBtn.hidden = !isFiltered;
   }
 
@@ -1357,6 +1382,8 @@
     const selA = document.getElementById('compare-select-a');
     const selB = document.getElementById('compare-select-b');
     const grid = document.getElementById('compare-grid');
+    const verdictEl = document.getElementById('compare-verdict-banner');
+    const duelBtn = document.getElementById('compare-duel-btn');
     if (!selA || !selB || !grid) return;
 
     if (!selA.options.length) {
@@ -1369,8 +1396,8 @@
 
     const cardA = state.cards.find((c) => c.id === selA.value) || state.cards[0];
     const cardB = state.cards.find((c) => c.id === selB.value) || state.cards[1];
-    const lvlA = getCardLevel(cardA);
-    const lvlB = getCardLevel(cardB);
+    const lvlA = state.compareLvlA || getCardLevel(cardA);
+    const lvlB = state.compareLvlB || getCardLevel(cardB);
     const evoA = getCardEvoAt(cardA, lvlA);
     const evoB = getCardEvoAt(cardB, lvlB);
     const atkA = Math.round(cardA.atk * (evoA.atkMult || 1));
@@ -1378,25 +1405,74 @@
     const defA = Math.round(cardA.def * (evoA.atkMult || 1));
     const defB = Math.round(cardB.def * (evoB.atkMult || 1));
 
-    const buildCol = (c, lvl, evo, atk, def, oppOvr, oppPwr, oppDmg, oppAtk, oppDef) => `
+    const statPairs = [
+      [evoA.ovr, evoB.ovr],
+      [evoA.power, evoB.power],
+      [evoA.dmg, evoB.dmg],
+      [atkA, atkB],
+      [defA, defB]
+    ];
+    let winsA = 0, winsB = 0;
+    statPairs.forEach(([va, vb]) => {
+      if (va > vb) winsA += 1;
+      else if (vb > va) winsB += 1;
+    });
+
+    const clashA = evoA.power * 2;
+    const clashB = evoB.power * 2;
+    if (verdictEl) {
+      if (cardA.id === cardB.id && lvlA === lvlB) {
+        verdictEl.textContent = `🪞 MIRROR MATCHUP • ${cardA.shortName} L${lvlA} (1-NRG CLASH: ${clashA} vs ${clashB} ATK)`;
+      } else if (winsA > winsB) {
+        verdictEl.textContent = `🏆 ${cardA.shortName} L${lvlA} LEADS ${winsA}–${winsB} ON STATS • 1-NRG CLASH: ${clashA} vs ${clashB} ATK`;
+      } else if (winsB > winsA) {
+        verdictEl.textContent = `🏆 ${cardB.shortName} L${lvlB} LEADS ${winsB}–${winsA} ON STATS • 1-NRG CLASH: ${clashA} vs ${clashB} ATK`;
+      } else {
+        verdictEl.textContent = `⚖️ DEAD EVEN ${winsA}–${winsB} SPLIT • 1-NRG CLASH: ${clashA} vs ${clashB} ATK`;
+      }
+    }
+
+    if (duelBtn) {
+      const sameCard = cardA.id === cardB.id;
+      duelBtn.disabled = sameCard;
+      duelBtn.textContent = sameCard
+        ? 'Pick Two Different Cards to Duel'
+        : `⚔️ Duel ${cardA.shortName} vs ${cardB.shortName}`;
+    }
+
+    const lineClass = (a, b) => (a > b ? 'win' : (a === b ? 'tie' : ''));
+    const buildCol = (side, c, lvl, evo, atk, def, oppOvr, oppPwr, oppDmg, oppAtk, oppDef) => `
       <div class="compare-card-box">
         <div style="font-family:var(--font-display);font-size:0.9rem;font-weight:900;color:#ffe28a;">${c.name} #${c.number}</div>
         <div style="font-size:0.74rem;color:#7dd3fc;">LVL ${lvl} • ${evo.stage}</div>
-        <img src="${getEvoImage(c, lvl)}" data-visual-fx="${getEvoVisualFx(c, lvl)}" alt="${c.name}" decoding="async" style="object-position:${c.objectPos || 'center 10%'};" />
+        <div class="compare-lvl-bar" role="group" aria-label="${c.name} comparison level">
+          ${[1, 2, 3].map((l) => `<button class="chip compare-lvl-btn ${lvl === l ? 'active' : ''}" data-cmp-side="${side}" data-cmp-lvl="${l}" type="button" aria-pressed="${lvl === l}">${l === 3 ? '⚡ L3' : `L${l}`}</button>`).join('')}
+        </div>
+        <img src="${getEvoImage(c, lvl)}" data-visual-fx="${getEvoVisualFx(c, lvl)}" alt="${c.name} Level ${lvl}" decoding="async" style="object-position:${c.objectPos || 'center 10%'};" />
         <div class="compare-stat-list">
-          <div class="compare-stat-line ${evo.ovr > oppOvr ? 'win' : ''}"><span>OVR Rating</span><strong>${evo.ovr}</strong></div>
-          <div class="compare-stat-line ${evo.power > oppPwr ? 'win' : ''}"><span>Duel Power</span><strong>${evo.power}</strong></div>
-          <div class="compare-stat-line ${evo.dmg > oppDmg ? 'win' : ''}"><span>Clash Damage</span><strong>${evo.dmg}</strong></div>
-          <div class="compare-stat-line ${atk > oppAtk ? 'win' : ''}"><span>Yu-Gi-Oh! ATK</span><strong>${atk}</strong></div>
-          <div class="compare-stat-line ${def > oppDef ? 'win' : ''}"><span>Yu-Gi-Oh! DEF</span><strong>${def}</strong></div>
+          <div class="compare-stat-line ${lineClass(evo.ovr, oppOvr)}"><span>OVR Rating</span><strong>${evo.ovr}</strong></div>
+          <div class="compare-stat-line ${lineClass(evo.power, oppPwr)}"><span>Duel Power</span><strong>${evo.power}</strong></div>
+          <div class="compare-stat-line ${lineClass(evo.dmg, oppDmg)}"><span>Clash Damage</span><strong>${evo.dmg}</strong></div>
+          <div class="compare-stat-line ${lineClass(atk, oppAtk)}"><span>Yu-Gi-Oh! ATK</span><strong>${atk}</strong></div>
+          <div class="compare-stat-line ${lineClass(def, oppDef)}"><span>Yu-Gi-Oh! DEF</span><strong>${def}</strong></div>
           <div class="compare-stat-line"><span>Keywords</span><strong>${c.keywords.join(', ')}</strong></div>
           <div class="compare-stat-line"><span>Mascot</span><strong>${c.mascot}</strong></div>
         </div>
       </div>`;
 
     grid.innerHTML =
-      buildCol(cardA, lvlA, evoA, atkA, defA, evoB.ovr, evoB.power, evoB.dmg, atkB, defB) +
-      buildCol(cardB, lvlB, evoB, atkB, defB, evoA.ovr, evoA.power, evoA.dmg, atkA, defA);
+      buildCol('a', cardA, lvlA, evoA, atkA, defA, evoB.ovr, evoB.power, evoB.dmg, atkB, defB) +
+      buildCol('b', cardB, lvlB, evoB, atkB, defB, evoA.ovr, evoA.power, evoA.dmg, atkA, defA);
+
+    grid.querySelectorAll('[data-cmp-side]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const l = Number(btn.dataset.cmpLvl);
+        if (btn.dataset.cmpSide === 'a') state.compareLvlA = l;
+        else state.compareLvlB = l;
+        AUDIO.playCardFlip();
+        renderCompareDialog();
+      });
+    });
   }
 
   const SQUAD_PRESETS = {
@@ -1636,13 +1712,58 @@
 
     const compareDialog = document.getElementById('compare-dialog');
     const openCompare = () => {
+      state.compareLvlA = null;
+      state.compareLvlB = null;
       renderCompareDialog();
       compareDialog?.showModal();
     };
     document.getElementById('open-compare-btn')?.addEventListener('click', openCompare);
     document.getElementById('open-compare-hero-btn')?.addEventListener('click', openCompare);
-    document.getElementById('compare-select-a')?.addEventListener('change', renderCompareDialog);
-    document.getElementById('compare-select-b')?.addEventListener('change', renderCompareDialog);
+    document.getElementById('compare-select-a')?.addEventListener('change', () => {
+      state.compareLvlA = null;
+      renderCompareDialog();
+    });
+    document.getElementById('compare-select-b')?.addEventListener('change', () => {
+      state.compareLvlB = null;
+      renderCompareDialog();
+    });
+    document.getElementById('compare-swap-btn')?.addEventListener('click', () => {
+      const selA = document.getElementById('compare-select-a');
+      const selB = document.getElementById('compare-select-b');
+      if (!selA || !selB) return;
+      const tmpVal = selA.value;
+      selA.value = selB.value;
+      selB.value = tmpVal;
+      const tmpLvl = state.compareLvlA;
+      state.compareLvlA = state.compareLvlB;
+      state.compareLvlB = tmpLvl;
+      AUDIO.playCardFlip();
+      renderCompareDialog();
+    });
+    document.getElementById('compare-duel-btn')?.addEventListener('click', () => {
+      const selA = document.getElementById('compare-select-a');
+      const selB = document.getElementById('compare-select-b');
+      if (!selA || !selB || selA.value === selB.value) return;
+      const cardAId = selA.value;
+      const cardBId = selB.value;
+      state.squad = [cardAId, ...state.squad.filter((id) => id !== cardAId && id !== cardBId)].slice(0, 4);
+      saveSquad();
+      renderCards();
+      state.oppMode = 'crew';
+      document.querySelectorAll('[data-opp-mode]').forEach((b) => {
+        const isCrew = b.dataset.oppMode === 'crew';
+        b.classList.toggle('active', isCrew);
+        b.setAttribute('aria-pressed', String(isCrew));
+      });
+      state.heroId = cardAId;
+      state.oppId = cardBId;
+      resetDuelMatch();
+      compareDialog?.close();
+      document.getElementById('battle')?.scrollIntoView({ behavior: 'smooth' });
+      const cardA = state.cards.find((c) => c.id === cardAId);
+      const cardB = state.cards.find((c) => c.id === cardBId);
+      showToast(`⚔️ Matchup locked: ${cardA?.shortName || 'Card A'} vs ${cardB?.shortName || 'Card B'}!`);
+    });
 
     for (const dlg of document.querySelectorAll('dialog')) {
       dlg.addEventListener('close', () => { dlg.returnValue = ''; });
@@ -2844,6 +2965,12 @@
     document.getElementById('vault-search')?.addEventListener('input', (e) => {
       state.searchQuery = e.target.value;
       renderCards();
+    });
+
+    document.getElementById('vault-sort')?.addEventListener('change', (e) => {
+      state.vaultSort = e.target.value;
+      renderCards();
+      AUDIO.playCardFlip();
     });
 
     document.querySelectorAll('[data-all-level]').forEach((btn) => {

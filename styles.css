@@ -540,6 +540,14 @@ body {
   min-width: 245px;
 }
 
+.vault-sort-select {
+  width: auto;
+  min-width: 172px;
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.86rem;
+}
+
 .search-input:focus-visible {
   outline: 2px solid #a855f7;
   border-color: #a855f7;
@@ -2975,4 +2983,82 @@ dialog.squad-drawer:modal {
   background: rgba(56, 189, 248, 0.14);
   border-color: rgba(56, 189, 248, 0.45);
   color: #bae6fd;
+}
+
+/* Interactive Head-to-Head Matchup Comparator */
+.compare-controls-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.65rem;
+  align-items: end;
+}
+
+.compare-swap-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.compare-verdict-banner {
+  margin-top: 0.85rem;
+  padding: 0.56rem 0.85rem;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.14), rgba(56, 189, 248, 0.12));
+  border: 1px solid rgba(245, 185, 66, 0.42);
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--bad-gold-hot);
+  text-align: center;
+}
+
+.compare-lvl-bar {
+  display: flex;
+  justify-content: center;
+  gap: 0.32rem;
+  margin: 0.45rem 0 0.25rem;
+}
+
+.compare-lvl-btn {
+  padding: 0.24rem 0.58rem;
+  font-size: 0.58rem;
+}
+
+.compare-stat-line.tie {
+  background: rgba(245, 185, 66, 0.12);
+  color: #ffe28a;
+}
+
+.compare-footer-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+@media (max-width: 680px) {
+  .compare-controls-row {
+    grid-template-columns: 1fr;
+  }
+  .compare-swap-wrap {
+    justify-content: flex-start;
+  }
+  .vault-sort-select {
+    width: 100%;
+    min-width: 0;
+  }
+  .battle-evo-btn,
+  .fury-btn {
+    min-block-size: 38px;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .battle-evo-btn,
+  .fury-btn,
+  .compare-lvl-btn,
+  .search-input,
+  .vault-sort-select {
+    min-block-size: 40px;
+  }
 }
