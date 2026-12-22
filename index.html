@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.2" />
+  <link rel="stylesheet" href="styles.css?v=3.3" />
 </head>
 <body data-foil="native">
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
@@ -138,6 +138,29 @@
         </div>
       </div>
     </div>
+
+    <!-- DAILY CREW MVP SPOTLIGHT & +25 XP BOUNTY -->
+    <section class="daily-mvp-bar" aria-labelledby="daily-mvp-heading">
+      <div class="daily-mvp-inner">
+        <div class="daily-mvp-main">
+          <img id="daily-mvp-img" class="daily-mvp-avatar" src="assets/card-justin-porky-l3.jpg" alt="Today's B.A.D Crew MVP" decoding="async" />
+          <div class="daily-mvp-info">
+            <div class="daily-mvp-badges">
+              <span class="daily-mvp-pill">★ TODAY'S B.A.D MVP</span>
+              <span id="daily-mvp-date" class="daily-mvp-date"></span>
+              <span id="daily-mvp-bounty" class="daily-mvp-bounty">+25 BONUS XP ON DUEL WIN</span>
+            </div>
+            <h2 id="daily-mvp-heading" class="daily-mvp-title">JUSTIN aka PORKY! #80</h2>
+            <p id="daily-mvp-meta" class="daily-mvp-meta"></p>
+          </div>
+        </div>
+        <div class="daily-mvp-actions">
+          <button id="daily-mvp-inspect-btn" class="btn btn-ghost btn-sm" type="button">🔍 Inspect MVP</button>
+          <button id="daily-mvp-lead-btn" class="btn btn-gold btn-sm" type="button">⚔️ Lead With MVP</button>
+          <button id="daily-mvp-challenge-btn" class="btn btn-cyan btn-sm" type="button">🎯 Challenge MVP</button>
+        </div>
+      </div>
+    </section>
 
     <!-- SECTION 1: DIGITAL BINDER & LIVE 3D CARD VAULT -->
     <section id="vault" class="section">
@@ -626,6 +649,6 @@
 
   <script src="data.js?v=2.9"></script>
   <script src="audio.js?v=2.9"></script>
-  <script src="app.js?v=3.2"></script>
+  <script src="app.js?v=3.3"></script>
 </body>
 </html>

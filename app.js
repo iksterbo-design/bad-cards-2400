@@ -41,7 +41,7 @@
     }
   } catch (_) {}
 
-  let initialProfile = { xp: 0, wins: 0, streak: 0, trophies: [] };
+  let initialProfile = { xp: 0, wins: 0, streak: 0, trophies: [], dailyMvpWonDate: '' };
   try {
     const savedProf = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
     if (savedProf && typeof savedProf === 'object') {
@@ -49,7 +49,8 @@
         xp: Number(savedProf.xp) || 0,
         wins: Number(savedProf.wins) || 0,
         streak: Number(savedProf.streak) || 0,
-        trophies: Array.isArray(savedProf.trophies) ? savedProf.trophies : []
+        trophies: Array.isArray(savedProf.trophies) ? savedProf.trophies : [],
+        dailyMvpWonDate: typeof savedProf.dailyMvpWonDate === 'string' ? savedProf.dailyMvpWonDate : ''
       };
     }
   } catch (_) {}
@@ -140,6 +141,51 @@
     { min: 800, name: '👑 B.A.D 2400 LEGEND', next: 1200 },
     { min: 1200, name: '💎 HALL OF FAME DIVINITY', next: 1200 }
   ];
+
+  function getLocalDateKey() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getDailyMvpCard() {
+    const key = getLocalDateKey();
+    let hash = 0;
+    for (let i = 0; i < key.length; i++) {
+      hash = (hash * 31 + key.charCodeAt(i)) % 997;
+    }
+    return state.cards[hash % state.cards.length] || state.cards[0];
+  }
+
+  function renderDailyMvpBar() {
+    const mvp = getDailyMvpCard();
+    if (!mvp) return;
+    const key = getLocalDateKey();
+    const claimed = state.profile.dailyMvpWonDate === key;
+    const lvl3 = getCardEvoAt(mvp, 3);
+    const imgEl = document.getElementById('daily-mvp-img');
+    const dateEl = document.getElementById('daily-mvp-date');
+    const bountyEl = document.getElementById('daily-mvp-bounty');
+    const titleEl = document.getElementById('daily-mvp-heading');
+    const metaEl = document.getElementById('daily-mvp-meta');
+
+    if (imgEl) {
+      imgEl.src = getEvoImage(mvp, 3);
+      imgEl.alt = `${mvp.name} #${mvp.number} Level 3 ${lvl3.stage} portrait`;
+      imgEl.style.objectPosition = mvp.objectPos || 'center 10%';
+    }
+    if (dateEl) dateEl.textContent = key;
+    if (bountyEl) {
+      bountyEl.classList.toggle('is-claimed', claimed);
+      bountyEl.textContent = claimed ? '✓ +25 DAILY MVP BONUS CLAIMED' : '+25 BONUS XP ON DUEL WIN';
+    }
+    if (titleEl) titleEl.textContent = `${mvp.name} #${mvp.number} • ${mvp.team}`;
+    if (metaEl) {
+      metaEl.textContent = `${lvl3.stage} (${mvp.mascot}) • LVL 3: ${lvl3.power} PWR / ${lvl3.dmg} DMG • ${mvp.keywords.join(', ')}`;
+    }
+  }
 
   function saveProfile() {
     try { localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile)); } catch (_) {}
@@ -2137,22 +2183,30 @@
 
   function finalizeDuelMatch(heroWon, opp, hero) {
     const banner = document.getElementById('round-result-banner');
+    const mvp = getDailyMvpCard();
+    const todayKey = getLocalDateKey();
+    let dailyBonus = 0;
+    if (heroWon && mvp && (state.hand.includes(mvp.id) || opp.id === mvp.id) && state.profile.dailyMvpWonDate !== todayKey) {
+      dailyBonus = 25;
+      state.profile.dailyMvpWonDate = todayKey;
+    }
     state.duelOver = true;
-    state.matchOutcome = { heroWon, xpEarned: heroWon ? 60 : 0 };
+    state.matchOutcome = { heroWon, xpEarned: heroWon ? 60 + dailyBonus : 0, dailyBonus };
     if (heroWon) {
       state.profile.wins += 1;
       state.profile.streak += 1;
       saveProfile();
-      awardXp(60);
+      awardXp(60 + dailyBonus);
       unlockTrophy('first-win');
+      renderDailyMvpBar();
       AUDIO.playMythicFanfare();
       launchFireworks(6);
       if (banner) {
-        banner.textContent = `🏆 MATCH VICTORY! (+60 XP • ${state.heroHp} LP / ${state.heroShields}🛡️)`;
+        banner.textContent = `🏆 MATCH VICTORY! (+${60 + dailyBonus} XP • ${state.heroHp} LP / ${state.heroShields}🛡️)`;
         banner.className = 'round-banner win';
       }
-      appendDuelLog(`🏆 MATCH VICTORY! ${hero.name} seals the win (${state.heroHp} Life / ${state.heroShields} Shields vs ${state.oppHp} Life / ${state.oppShields} Shields)! +60 XP!`);
-      showToast(`🏆 DUEL VICTORY! +60 XP (Streak: ${state.profile.streak})`);
+      appendDuelLog(`🏆 MATCH VICTORY! ${hero.name} seals the win (${state.heroHp} Life / ${state.heroShields} Shields vs ${state.oppHp} Life / ${state.oppShields} Shields)! +${60 + dailyBonus} XP${dailyBonus ? ` (includes +${dailyBonus} Daily MVP Bonus for ${mvp.shortName}!)` : ''}!`);
+      showToast(`🏆 DUEL VICTORY! +${60 + dailyBonus} XP${dailyBonus ? ' (★ Daily MVP Bonus!)' : ''} (Streak: ${state.profile.streak})`);
     } else {
       state.profile.streak = 0;
       saveProfile();
@@ -2379,6 +2433,15 @@
     // Instant / Trap Picker
     const statusTag = document.getElementById('instant-status-tag');
     if (statusTag) statusTag.textContent = state.instantUsed ? '(USED THIS MATCH)' : '(1 READY)';
+    const instantDescEl = document.getElementById('instant-desc');
+    if (instantDescEl) {
+      if (state.instantUsed) {
+        instantDescEl.textContent = 'Face-Down Trap / Instant slot spent for this match — start a New 4-Round Match to reload.';
+      } else {
+        const cur = DATA.instants.find((x) => x.id === state.armedInstantId);
+        instantDescEl.textContent = cur ? `${cur.type}: ${cur.desc}` : 'Optional: Set 1 Face-Down Trap or Instant spell before playing the round.';
+      }
+    }
     const insWrap = document.getElementById('instant-picker');
     insWrap.innerHTML = DATA.instants
       .map((ins) => `<button class="chip ${state.armedInstantId === ins.id ? 'active' : ''}" data-ins-id="${ins.id}" type="button" aria-pressed="${state.armedInstantId === ins.id}" ${state.instantUsed ? 'disabled style="opacity:0.45;"' : ''}>${ins.name}</button>`)
@@ -2427,7 +2490,7 @@
     panel.innerHTML = `
       <div class="recap-head">
         <div class="recap-title">${won ? '🏆 2400 ARENA VICTORY!' : `💥 ${opp.name} TOOK THIS MATCH`}</div>
-        <span class="recap-score-pill">YOU ${state.heroHp} LP (${state.heroShields}🛡️) vs OPP ${state.oppHp} LP (${state.oppShields}🛡️)${won ? ' • +60 XP' : ''}</span>
+        <span class="recap-score-pill">YOU ${state.heroHp} LP (${state.heroShields}🛡️) vs OPP ${state.oppHp} LP (${state.oppShields}🛡️)${won ? ` • +${(state.matchOutcome && state.matchOutcome.xpEarned) || 60} XP` : ''}</span>
       </div>
       <ul class="recap-rounds-list" aria-label="Round by round clash summary">${roundsHtml}</ul>
       <div class="recap-footer">
@@ -2949,6 +3012,45 @@
 
     document.getElementById('evo-showcase-btn')?.addEventListener('click', runEvolutionShowcase);
 
+    document.getElementById('daily-mvp-inspect-btn')?.addEventListener('click', () => {
+      const mvp = getDailyMvpCard();
+      if (mvp) openInspectDialog(mvp.id);
+    });
+    document.getElementById('daily-mvp-lead-btn')?.addEventListener('click', () => {
+      const mvp = getDailyMvpCard();
+      if (!mvp) return;
+      state.squad = [mvp.id, ...state.squad.filter((id) => id !== mvp.id)].slice(0, 4);
+      saveSquad();
+      renderCards();
+      state.heroId = mvp.id;
+      resetDuelMatch();
+      document.getElementById('battle')?.scrollIntoView({ behavior: 'smooth' });
+      showToast(`★ ${mvp.shortName} locked in as Round 1 Lead (+25 Bonus XP on Win)!`);
+    });
+    document.getElementById('daily-mvp-challenge-btn')?.addEventListener('click', () => {
+      const mvp = getDailyMvpCard();
+      if (!mvp) return;
+      state.oppMode = 'crew';
+      document.querySelectorAll('[data-opp-mode]').forEach((b) => {
+        const isCrew = b.dataset.oppMode === 'crew';
+        b.classList.toggle('active', isCrew);
+        b.setAttribute('aria-pressed', String(isCrew));
+      });
+      if (state.squad.includes(mvp.id)) {
+        state.squad = state.squad.filter((id) => id !== mvp.id);
+        saveSquad();
+        renderCards();
+      }
+      if (state.heroId === mvp.id) {
+        const altHero = state.cards.find((c) => c.id !== mvp.id);
+        if (altHero) state.heroId = altHero.id;
+      }
+      state.oppId = mvp.id;
+      resetDuelMatch();
+      document.getElementById('battle')?.scrollIntoView({ behavior: 'smooth' });
+      showToast(`🎯 Challenging Today's MVP: ${mvp.shortName} (+25 Bonus XP on Win)!`);
+    });
+
     document.querySelectorAll('[data-team-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.teamFilter = btn.dataset.teamFilter;
@@ -3117,6 +3219,7 @@
   /* ---------- BOOT ---------- */
   saveSquad();
   renderProfileBar();
+  renderDailyMvpBar();
   initDialogLightDismissFallback();
   initBgCanvas();
   initFireworks();

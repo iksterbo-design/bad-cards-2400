@@ -3046,10 +3046,131 @@ dialog.squad-drawer:modal {
     width: 100%;
     min-width: 0;
   }
+  .btn {
+    min-block-size: 40px;
+  }
+  .btn-sm {
+    min-block-size: 36px;
+  }
   .battle-evo-btn,
   .fury-btn {
     min-block-size: 38px;
   }
+}
+
+/* Daily Crew MVP Spotlight Banner */
+.daily-mvp-bar {
+  max-width: 1340px;
+  margin: 0.78rem auto 0;
+  padding: 0 1.25rem;
+}
+
+.daily-mvp-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, rgba(28, 22, 10, 0.88), rgba(10, 17, 34, 0.94));
+  border: 1px solid rgba(245, 185, 66, 0.42);
+  border-radius: 16px;
+  padding: 0.72rem 1.05rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), 0 0 22px rgba(245, 185, 66, 0.12);
+}
+
+.daily-mvp-main {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.daily-mvp-avatar {
+  width: 56px;
+  height: 72px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid var(--bad-gold);
+  box-shadow: 0 0 16px rgba(245, 185, 66, 0.34);
+  flex-shrink: 0;
+}
+
+.daily-mvp-info {
+  min-width: 0;
+}
+
+.daily-mvp-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.22rem;
+}
+
+.daily-mvp-pill {
+  font-family: var(--font-display);
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #070b14;
+  background: linear-gradient(135deg, #ffe28a, #f5b942);
+  padding: 0.16rem 0.54rem;
+  border-radius: 999px;
+}
+
+.daily-mvp-date {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: #93c5fd;
+  font-weight: 700;
+}
+
+.daily-mvp-bounty {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.daily-mvp-bounty.is-claimed {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.52);
+  color: #86efac;
+}
+
+.daily-mvp-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--bad-gold-hot);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+.daily-mvp-meta {
+  font-size: 0.84rem;
+  color: #cbd5e1;
+  margin-top: 0.14rem;
+  line-height: 1.35;
+}
+
+.daily-mvp-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 680px) {
+  .daily-mvp-bar { padding: 0 0.9rem; }
+  .daily-mvp-inner { padding: 0.68rem 0.85rem; }
+  .daily-mvp-actions { width: 100%; }
+  .daily-mvp-actions .btn-sm { flex: 1 1 auto; }
 }
 
 @media (pointer: coarse) {
