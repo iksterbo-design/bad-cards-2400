@@ -1716,6 +1716,135 @@ window.BAD_CARDS_DATA = {
       "blockDmg": 2,
       "reflectDmg": 3,
       "drainEnergy": 0
+    },
+    {
+      "id": "shadow-intel",
+      "name": "🕵️ Shadow Cell Intel",
+      "type": "INTEL",
+      "desc": "Bustamante Perspective: +6 ATK & reveals enemy exact stake target on ARC Radar!",
+      "bonusAtk": 6,
+      "blockDmg": 0,
+      "revealIntent": true,
+      "drainEnergy": 0
+    },
+    {
+      "id": "art-of-war-feint",
+      "name": "⚔️ Art of War: Feint",
+      "type": "TRAP",
+      "desc": "Sun Tzu Trap: Stake 0–1 NRG & lose to cut 2 DMG, steal +3 NRG & surge +2 Memory!",
+      "bonusAtk": 0,
+      "blockDmg": 2,
+      "feintBonus": true,
+      "drainEnergy": 0
+    },
+    {
+      "id": "infinite-rally",
+      "name": "👑 Infinite Game Rally",
+      "type": "RALLY",
+      "desc": "Sinek Circle of Safety: +5 ATK, heal +2 LP & restore +1 Shield (max 4)!",
+      "bonusAtk": 5,
+      "blockDmg": 0,
+      "healHero": 2,
+      "restoreShield": 1,
+      "drainEnergy": 0
+    },
+    {
+      "id": "femto-counter",
+      "name": "⚡ Femtosecond Counter",
+      "type": "INSTANT",
+      "desc": "Dr. Zewail Precision: +14 ATK when Memory ≤ 0 (+7 ATK otherwise)!",
+      "bonusAtk": 7,
+      "lowMemBonusAtk": 7,
+      "blockDmg": 0,
+      "drainEnergy": 0
+    }
+  ],
+  "gauntletSquads": [
+    {
+      "id": "valhalla-gauntlet",
+      "name": "VALHALLA BLITZ SQUAD",
+      "badge": "⚡",
+      "clanLabel": "⚡ VALHALLA 4v4 (+2 PWR / +1 DMG)",
+      "bonusPwr": 2,
+      "bonusDmg": 1,
+      "hp": 15,
+      "cards": ["karl-danger", "jared-jroc", "isaiah-little-bill", "tyler-davis"],
+      "taunt": "SKOL!! Four Valhalla crushers coming one per round — hold the line!"
+    },
+    {
+      "id": "titletown-gauntlet",
+      "name": "TITLETOWN DYNASTY",
+      "badge": "🧀",
+      "clanLabel": "🧀 TITLETOWN 4v4 (+2 PWR / +1 DMG)",
+      "bonusPwr": 2,
+      "bonusDmg": 1,
+      "hp": 15,
+      "cards": ["jerry-mack", "david-da-boss", "justin-porky", "tavaris-too-too"],
+      "taunt": "Frozen Tundra 4-deep — MACK, DA BOSS, PORKY! & TOO TOO locked in!"
+    },
+    {
+      "id": "allstar-gauntlet",
+      "name": "ALL-STAR LEGENDS",
+      "badge": "⭐",
+      "clanLabel": "⭐ ALLIANCE 4v4 (+1 PWR / +1 DMG)",
+      "bonusPwr": 1,
+      "bonusDmg": 1,
+      "hp": 15,
+      "cards": ["tavaris-too-too", "tyler-davis", "shawn-elon", "karl-danger"],
+      "taunt": "Four franchise captains across 4 stadiums — pick your matchups wisely!"
+    },
+    {
+      "id": "council-boss",
+      "name": "B.A.D APEX COUNCIL",
+      "badge": "👑",
+      "clanLabel": "👑 APEX BOSS 4v4 (+3 PWR / +1 DMG)",
+      "bonusPwr": 3,
+      "bonusDmg": 1,
+      "hp": 16,
+      "cards": ["isaiah-little-bill", "justin-porky", "david-da-boss", "shawn-elon"],
+      "taunt": "Final Boss Gauntlet — beat the 4-card Apex Council to prove 2400 mastery!"
+    }
+  ],
+  "councilDoctrines": [
+    {
+      "pillar": "⚡ NINO-COMMANDER × SIMON SINEK",
+      "doctrine": "Infinite Game & Circle of Safety",
+      "upgrade": "Persistent Career Ledger, Win-Streak tracking, Squad Clan Chemistry & Infinite Game Rally spell."
+    },
+    {
+      "pillar": "🎨 KIRA × SHIGERU MIYAMOTO",
+      "doctrine": "Playable Joy & World 1-1 Onboarding",
+      "upgrade": "3-second World 1-1 Quick-Start strip, tactile clash impact recoil, floating damage/evo popups & fluid motion."
+    },
+    {
+      "pillar": "🧠 ORACLE × ANDREW BUSTAMANTE & SUN TZU",
+      "doctrine": "Perspective, ARC Loop & Asymmetric Strategy",
+      "upgrade": "Live ARC Tactical Intel Scanner (Awareness → React → Control), Shadow Cell Intel reveal & Art of War Feint trap."
+    },
+    {
+      "pillar": "🛠 FORGE × SERGEI KOROLEV & PAVEL DUROV",
+      "doctrine": "Zero-Bloat Systems & Flight Controls",
+      "upgrade": "Instant Keyboard Duel Controls (1–4, E, F, Enter, R), Copyable Match Box Score & Dual-Node verified QA."
+    },
+    {
+      "pillar": "🔮 ALCHEMIST × GUILLERMO DEL TORO & PAULO COELHO",
+      "doctrine": "Visual Alchemy & Cabinet of Curiosities",
+      "upgrade": "Blood Eclipse & Saqqara Gold Collector Foils plus the complete Council Strategy Codex."
+    },
+    {
+      "pillar": "🚀 HYPE × DUBAI VISION",
+      "doctrine": "#1 Landmark Drop & Zero-Friction Flow",
+      "upgrade": "4v4 Grand Council Squad Gauntlet Mode with rotating enemy rosters, Daily MVP +25 XP Bounty & 1-click duels."
+    },
+    {
+      "pillar": "🏛️ IMHOTEP × DR. AHMED ZEWAIL (EGYPT)",
+      "doctrine": "Eternal Structural Continuity & Femtosecond Precision",
+      "upgrade": "Zero-loose-end Keyword Grimoire (all 22 rules live), Femtosecond Counter spell & <100ms responsive UI polish."
+    },
+    {
+      "pillar": "🤖 HERMES × AURORA 16 + JERRY'S NODE",
+      "doctrine": "Sovereign Dual-Node Co-Execution",
+      "upgrade": "Co-designed and verified live across Aurora 16 (qwen3:8b) and JERRY's Node (llama3.1:8b) with zero cloud lock-in."
     }
   ],
   "rivals": [
@@ -1908,6 +2037,34 @@ window.BAD_CARDS_DATA = {
       "name": "Mythic Pack Hunter",
       "desc": "Rip open a 9-Card 1st-Edition God Pack",
       "xp": 75
+    },
+    {
+      "id": "gauntlet-champ",
+      "icon": "👑",
+      "name": "Gauntlet Conqueror",
+      "desc": "Defeat a 4-Card Enemy Squad in 4v4 Gauntlet Mode",
+      "xp": 180
+    },
+    {
+      "id": "shadow-bluff",
+      "icon": "🕵️",
+      "name": "Shadow Cell Master",
+      "desc": "Win a clash staking 0–1 NRG or spring Art of War: Feint",
+      "xp": 120
+    },
+    {
+      "id": "streak-three",
+      "icon": "🔥",
+      "name": "Infinite Game 3-Streak",
+      "desc": "Reach a 3-match Duel Win Streak in the Arena",
+      "xp": 150
+    },
+    {
+      "id": "council-scholar",
+      "icon": "📜",
+      "name": "Council Codex Scholar",
+      "desc": "Open the Grand Council Codex & Strategy Grimoire",
+      "xp": 60
     }
   ]
 };

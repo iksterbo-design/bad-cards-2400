@@ -1526,6 +1526,16 @@ body[data-foil="ice"] .holo-rainbow {
   background: repeating-linear-gradient(130deg, rgba(56,189,248,0.72) 0%, rgba(255,255,255,0.62) 25%, rgba(37,99,235,0.55) 50%, rgba(125,211,252,0.66) 75%);
   background-size: 260% 260%;
 }
+body[data-foil="eclipse"] .holo-rainbow {
+  opacity: 0.58;
+  background: repeating-linear-gradient(124deg, rgba(225,29,72,0.66) 0%, rgba(15,10,25,0.52) 24%, rgba(245,185,66,0.64) 48%, rgba(190,18,60,0.58) 72%, rgba(255,230,150,0.48) 92%);
+  background-size: 260% 260%;
+}
+body[data-foil="saqqara"] .holo-rainbow {
+  opacity: 0.58;
+  background: repeating-linear-gradient(135deg, rgba(255,232,140,0.74) 0%, rgba(14,116,144,0.54) 26%, rgba(245,185,66,0.68) 52%, rgba(30,64,175,0.52) 76%, rgba(254,243,199,0.62) 96%);
+  background-size: 260% 260%;
+}
 
 /* ---------- BACK FACE ---------- */
 .back-header { display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; border-bottom: 1.5px solid var(--stat-border); padding-bottom: 0.36rem; }
@@ -1677,6 +1687,7 @@ body[data-foil="ice"] .holo-rainbow {
 }
 
 .fighter-card {
+  position: relative;
   background: rgba(8, 12, 22, 0.82);
   border: 2px solid rgba(255, 255, 255, 0.13);
   border-radius: 18px;
@@ -3171,6 +3182,381 @@ dialog.squad-drawer:modal {
   .daily-mvp-inner { padding: 0.68rem 0.85rem; }
   .daily-mvp-actions { width: 100%; }
   .daily-mvp-actions .btn-sm { flex: 1 1 auto; }
+}
+
+/* ============================================================
+   v4.0 GRAND COUNCIL UPGRADE: WORLD 1-1, ARC INTEL, 4v4 GAUNTLET,
+   TACTILE CLASH JUICE, CAREER STATS & COUNCIL CODEX
+   ============================================================ */
+.world11-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  background: rgba(12, 22, 42, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: 12px;
+  padding: 0.5rem 0.8rem;
+  margin-bottom: 0.9rem;
+  font-size: 0.78rem;
+  color: #dbeafe;
+}
+
+.world11-steps {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.world11-badge {
+  font-family: var(--font-display);
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+}
+
+.kbd-hint-group {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: #94a3b8;
+  margin-left: 0.35rem;
+}
+
+.kbd-hint-group kbd {
+  display: inline-block;
+  padding: 0.06rem 0.34rem;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffe28a;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
+.opp-gauntlet-strip {
+  background: linear-gradient(135deg, rgba(46, 12, 24, 0.82), rgba(10, 14, 28, 0.92));
+  border: 1px solid rgba(239, 68, 68, 0.46);
+  border-radius: 14px;
+  padding: 0.68rem 0.85rem;
+  margin-bottom: 0.9rem;
+}
+
+.opp-gauntlet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #fca5a5;
+  margin-bottom: 0.52rem;
+}
+
+.opp-gauntlet-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+@media (max-width: 720px) {
+  .opp-gauntlet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.opp-gauntlet-slot {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  background: rgba(6, 10, 20, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 0.35rem 0.45rem;
+  min-width: 0;
+}
+
+.opp-gauntlet-slot.is-active {
+  border-color: #f5b942;
+  background: rgba(245, 185, 66, 0.14);
+  box-shadow: 0 0 14px rgba(245, 185, 66, 0.25);
+}
+
+.opp-gauntlet-slot.is-spent {
+  opacity: 0.46;
+}
+
+.opp-gauntlet-slot img {
+  width: 34px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgba(239, 68, 68, 0.6);
+  flex-shrink: 0;
+}
+
+.opp-gauntlet-meta {
+  min-width: 0;
+  text-align: left;
+}
+
+.opp-gauntlet-name {
+  font-family: var(--font-display);
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #ffe28a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.opp-gauntlet-sub {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  color: #cbd5e1;
+}
+
+.arc-intel-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, rgba(16, 12, 34, 0.9), rgba(8, 16, 30, 0.92));
+  border: 1px solid rgba(168, 85, 247, 0.42);
+  border-radius: 12px;
+  padding: 0.52rem 0.82rem;
+  margin-bottom: 0.95rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: #e2e8f0;
+}
+
+.arc-intel-bar.is-revealed {
+  border-color: rgba(245, 185, 66, 0.72);
+  box-shadow: 0 0 18px rgba(245, 185, 66, 0.2);
+}
+
+.arc-intel-tag {
+  font-family: var(--font-display);
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 0.18rem 0.52rem;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.22);
+  border: 1px solid rgba(192, 132, 252, 0.55);
+  color: #e9d5ff;
+  flex-shrink: 0;
+}
+
+.arc-item {
+  padding: 0.16rem 0.48rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.arc-item strong { color: #7dd3fc; }
+.arc-item.arc-control {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.36);
+  color: #bbf7d0;
+}
+.arc-item.arc-control strong { color: #4ade80; }
+
+/* Miyamoto Tactile Clash Juice (Reduced-Motion Safe) */
+.clash-float-fx {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+  z-index: 12;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  padding: 0.26rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(7, 11, 22, 0.94);
+  border: 1.5px solid var(--bad-gold);
+  color: var(--bad-gold-hot);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+}
+
+.clash-float-fx.is-dmg { border-color: #ef4444; color: #fecaca; }
+.clash-float-fx.is-heal { border-color: #22c55e; color: #86efac; }
+.clash-float-fx.is-evo { border-color: #38bdf8; color: #bae6fd; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .clash-float-fx {
+    animation: clashFloatUp 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .fighter-card.is-impact-hit {
+    animation: clashRecoil 0.34s ease-out;
+  }
+  .fighter-card.is-evo-surge {
+    animation: evoLift 0.45s ease-out;
+  }
+}
+
+@keyframes clashFloatUp {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.86); }
+  20% { opacity: 1; transform: translate(-50%, -8px) scale(1.04); }
+  100% { opacity: 0; transform: translate(-50%, -46px) scale(0.96); }
+}
+
+@keyframes clashRecoil {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  55% { transform: translateX(5px); }
+  80% { transform: translateX(-3px); }
+}
+
+@keyframes evoLift {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-6px); }
+}
+
+/* Career Hall of Fame Ledger inside Trophy Case */
+.career-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+}
+
+.career-stat-box {
+  background: rgba(8, 14, 28, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: 12px;
+  padding: 0.55rem 0.65rem;
+  text-align: center;
+}
+
+.career-stat-val {
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 900;
+  color: var(--bad-gold-hot);
+}
+
+.career-stat-lbl {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-top: 0.12rem;
+}
+
+/* Grand Council Codex & Strategy Grimoire */
+.codex-section-title {
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  color: var(--bad-gold-hot);
+  margin: 0.95rem 0 0.55rem;
+}
+
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.65rem;
+}
+
+.codex-card {
+  background: rgba(8, 14, 28, 0.9);
+  border: 1px solid rgba(245, 185, 66, 0.28);
+  border-radius: 12px;
+  padding: 0.7rem 0.8rem;
+}
+
+.codex-pillar {
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 900;
+  color: var(--bad-gold-hot);
+}
+
+.codex-doctrine {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: #7dd3fc;
+  margin: 0.16rem 0 0.28rem;
+}
+
+.codex-upgrade {
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.codex-kw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.42rem;
+}
+
+.codex-kw-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 0.34rem 0.55rem;
+  font-size: 0.74rem;
+}
+
+.codex-kw-item strong {
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  color: #ffe28a;
+}
+
+.codex-kw-item span {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: #bae6fd;
+  text-align: right;
+}
+
+.codex-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem;
+  margin-top: 0.4rem;
+}
+
+@media (max-width: 680px) {
+  .codex-two-col { grid-template-columns: 1fr; }
+  .kbd-hint-group { display: none; }
+}
+
+.codex-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.codex-list li {
+  background: rgba(8, 14, 28, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 9px;
+  padding: 0.44rem 0.62rem;
+  font-size: 0.76rem;
+  color: #dbeafe;
 }
 
 @media (pointer: coarse) {

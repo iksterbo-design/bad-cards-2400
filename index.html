@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.3" />
+  <link rel="stylesheet" href="styles.css?v=4.0" />
 </head>
 <body data-foil="native">
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
@@ -134,7 +134,8 @@
         <div class="toolbar-group">
           <button id="evo-showcase-btn" class="btn btn-gold btn-sm" type="button">🎬 Evolve All L1 → L2 → L3</button>
           <button id="open-compare-btn" class="btn btn-ghost btn-sm" type="button">⚖️ Compare</button>
-          <button id="open-trophy-btn" class="btn btn-cyan btn-sm" type="button">🏆 Trophies (<span id="trophy-count">0</span>/8)</button>
+          <button id="open-codex-btn" class="btn btn-ghost btn-sm" type="button">📜 Codex</button>
+          <button id="open-trophy-btn" class="btn btn-cyan btn-sm" type="button">🏆 Trophies (<span id="trophy-count">0</span>/12)</button>
         </div>
       </div>
     </div>
@@ -213,6 +214,8 @@
             <button class="chip" data-foil-btn="gold" type="button" aria-pressed="false">🏆 Gold</button>
             <button class="chip" data-foil-btn="ghost" type="button" aria-pressed="false">👻 Ghost</button>
             <button class="chip" data-foil-btn="ice" type="button" aria-pressed="false">❄️ Ice</button>
+            <button class="chip" data-foil-btn="eclipse" type="button" aria-pressed="false">🩸 Eclipse</button>
+            <button class="chip" data-foil-btn="saqqara" type="button" aria-pressed="false">🏛️ Saqqara</button>
           </div>
 
           <div class="toolbar-group">
@@ -275,6 +278,22 @@
           <div id="memory-track" class="memory-track" role="img" aria-label="Shared Memory Gauge"></div>
         </div>
 
+        <!-- World 1-1 Quick-Start & Keyboard Flight Controls (Miyamoto × Korolev) -->
+        <div id="world11-bar" class="world11-bar">
+          <div class="world11-steps">
+            <span class="world11-badge">🎮 WORLD 1-1 GUIDE</span>
+            <span><strong>1.</strong> Pick 1 Hand Card</span>
+            <span aria-hidden="true">→</span>
+            <span><strong>2.</strong> Digivolve or Set Trap</span>
+            <span aria-hidden="true">→</span>
+            <span><strong>3.</strong> Stake NRG &amp; Clash</span>
+            <span class="kbd-hint-group" aria-label="Keyboard shortcuts">
+              <kbd>1–4</kbd> Hand &bull; <kbd>E</kbd> Evolve &bull; <kbd>F</kbd> Fury &bull; <kbd>Enter</kbd> Clash &bull; <kbd>R</kbd> Reset
+            </span>
+          </div>
+          <button id="world11-dismiss-btn" class="strip-link-btn" type="button" aria-label="Hide quick start guide">✕ Hide</button>
+        </div>
+
         <div class="battle-setup">
           <div class="battle-row">
             <span class="toolbar-label">DUEL FORMAT:</span>
@@ -282,12 +301,24 @@
             <button class="chip" data-duel-format="max" type="button" aria-pressed="false">⚡ Max Blitz (Vault Levels)</button>
             <span class="toolbar-label" style="margin-left:0.4rem;">MODE:</span>
             <button class="chip active" data-opp-mode="crew" type="button" aria-pressed="true">⚔️ Friend vs. Friend</button>
+            <button class="chip" data-opp-mode="gauntlet" type="button" aria-pressed="false">👑 4v4 Squad Gauntlet</button>
             <button class="chip" data-opp-mode="rivals" type="button" aria-pressed="false">🏟️ NFL Rivals</button>
           </div>
           <div class="battle-row">
-            <span class="toolbar-label">OPPONENT:</span>
+            <span class="toolbar-label" id="opponent-picker-label">OPPONENT:</span>
             <div id="opponent-picker" class="toolbar-group"></div>
           </div>
+        </div>
+
+        <!-- 4v4 Gauntlet Enemy Squad Lineup (Shown in 4v4 Gauntlet Mode) -->
+        <div id="opp-gauntlet-strip" class="opp-gauntlet-strip" hidden></div>
+
+        <!-- Bustamante ARC Tactical Intel Scanner (Awareness -> React -> Control) -->
+        <div id="arc-intel-bar" class="arc-intel-bar" aria-live="polite">
+          <span class="arc-intel-tag">🕵️ ARC INTEL</span>
+          <span id="arc-awareness" class="arc-item"><strong>A:</strong> Scanning rival energy...</span>
+          <span id="arc-react" class="arc-item"><strong>R:</strong> Estimating stake window...</span>
+          <span id="arc-control" class="arc-item arc-control"><strong>C:</strong> Ready to command.</span>
         </div>
 
         <!-- Urban Rivals 4-Card Squad Hand -->
@@ -610,8 +641,41 @@
           <button class="btn btn-ghost btn-sm" type="submit" autofocus aria-label="Close trophy case">✕ Close</button>
         </form>
       </div>
-      <div id="trophy-summary" style="font-size:0.88rem;color:#cbd5e1;margin-bottom:1rem;"></div>
+      <div id="trophy-summary" style="font-size:0.88rem;color:#cbd5e1;margin-bottom:0.85rem;"></div>
+      <div id="career-stats-grid" class="career-stats-grid" aria-label="Career duelist statistics"></div>
       <div id="trophy-grid" class="trophy-grid"></div>
+    </div>
+  </dialog>
+
+  <!-- NATIVE MODAL DIALOG: GRAND COUNCIL CODEX & STRATEGY GRIMOIRE -->
+  <dialog id="codex-dialog" closedby="any" aria-labelledby="codex-dialog-title">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <h2 id="codex-dialog-title" class="modal-title">📜 GRAND COUNCIL CODEX &amp; STRATEGY GRIMOIRE</h2>
+        <form method="dialog">
+          <button class="btn btn-ghost btn-sm" type="submit" autofocus aria-label="Close Grand Council Codex">✕ Close</button>
+        </form>
+      </div>
+      <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:1rem;">
+        Every mechanic, active combat keyword, Clan Synergy, Security Trigger, and Grand Council Doctrine powering <strong>B.A.D Cards 2400 v4.0</strong> — co-forged by the entire Swarm HQ &amp; Dual-Node team.
+      </p>
+
+      <h3 class="codex-section-title">🏛️ 8 GRAND COUNCIL PILLARS &amp; TEAM LEARNINGS</h3>
+      <div id="codex-doctrines-grid" class="codex-grid"></div>
+
+      <h3 class="codex-section-title">⚡ ALL 22 LIVE COMBAT KEYWORDS</h3>
+      <div id="codex-keywords-grid" class="codex-kw-grid"></div>
+
+      <div class="codex-two-col">
+        <div>
+          <h3 class="codex-section-title">🃏 CLAN SYNERGY MATRIX</h3>
+          <ul id="codex-synergy-list" class="codex-list"></ul>
+        </div>
+        <div>
+          <h3 class="codex-section-title">🛡️ END-ZONE SECURITY TRIGGERS</h3>
+          <ul id="codex-shields-list" class="codex-list"></ul>
+        </div>
+      </div>
     </div>
   </dialog>
 
@@ -647,8 +711,8 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=2.9"></script>
-  <script src="audio.js?v=2.9"></script>
-  <script src="app.js?v=3.3"></script>
+  <script src="data.js?v=4.0"></script>
+  <script src="audio.js?v=4.0"></script>
+  <script src="app.js?v=4.0"></script>
 </body>
 </html>

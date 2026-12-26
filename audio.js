@@ -172,6 +172,49 @@ class BadCardsAudio {
       osc.stop(now + i * 0.04 + 0.2);
     });
   }
+
+  playIntelScan() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [880, 1320].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.07);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.15, now + i * 0.07 + 0.11);
+      g.gain.setValueAtTime(0.001, now + i * 0.07);
+      g.gain.linearRampToValueAtTime(0.11, now + i * 0.07 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.14);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now + i * 0.07);
+      osc.stop(now + i * 0.07 + 0.16);
+    });
+  }
+
+  playGauntletHorn() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [130.81, 196.0, 261.63, 392.0].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = i < 2 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1400, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.10, now + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+      osc.connect(filter);
+      filter.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.65);
+    });
+  }
 }
 
 window.badAudio = new BadCardsAudio();

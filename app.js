@@ -41,14 +41,32 @@
     }
   } catch (_) {}
 
-  let initialProfile = { xp: 0, wins: 0, streak: 0, trophies: [], dailyMvpWonDate: '' };
+  let initialProfile = {
+    xp: 0,
+    wins: 0,
+    matches: 0,
+    streak: 0,
+    bestStreak: 0,
+    maxAtk: 0,
+    shieldsBroken: 0,
+    gauntletWins: 0,
+    hideWorld11: false,
+    trophies: [],
+    dailyMvpWonDate: ''
+  };
   try {
     const savedProf = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
     if (savedProf && typeof savedProf === 'object') {
       initialProfile = {
         xp: Number(savedProf.xp) || 0,
         wins: Number(savedProf.wins) || 0,
+        matches: Number(savedProf.matches) || Number(savedProf.wins) || 0,
         streak: Number(savedProf.streak) || 0,
+        bestStreak: Math.max(Number(savedProf.bestStreak) || 0, Number(savedProf.streak) || 0),
+        maxAtk: Number(savedProf.maxAtk) || 0,
+        shieldsBroken: Number(savedProf.shieldsBroken) || 0,
+        gauntletWins: Number(savedProf.gauntletWins) || 0,
+        hideWorld11: Boolean(savedProf.hideWorld11),
         trophies: Array.isArray(savedProf.trophies) ? savedProf.trophies : [],
         dailyMvpWonDate: typeof savedProf.dailyMvpWonDate === 'string' ? savedProf.dailyMvpWonDate : ''
       };
@@ -76,7 +94,9 @@
 
     // Tactical 4-Round TCG Duel State
     duelFormat: 'ascension', // 'ascension' (start L1 & digivolve live) | 'max'
-    oppMode: 'crew',         // 'crew' | 'rivals'
+    oppMode: 'crew',         // 'crew' | 'gauntlet' | 'rivals'
+    gauntletId: 'valhalla-gauntlet',
+    lockedOppStake: null,
     hand: [],                // 4 card IDs for Urban Rivals hand
     usedCards: new Set(),
     heroId: 'justin-porky',
@@ -234,9 +254,25 @@
   function renderTrophyDialog() {
     const grid = document.getElementById('trophy-grid');
     const summary = document.getElementById('trophy-summary');
+    const statsGrid = document.getElementById('career-stats-grid');
     if (!grid || !summary) return;
     const total = (DATA.achievements || []).length;
+    const matches = Math.max(state.profile.matches || 0, state.profile.wins || 0);
+    const winRate = matches ? Math.round((state.profile.wins / matches) * 100) : 0;
     summary.textContent = `Total XP: ${state.profile.xp} • Match Wins: ${state.profile.wins} • Active Streak: ${state.profile.streak} • Trophies Unlocked: ${state.profile.trophies.length}/${total}`;
+    if (statsGrid) {
+      const cells = [
+        { v: String(matches), l: 'Matches' },
+        { v: `${winRate}%`, l: 'Win Rate' },
+        { v: String(Math.max(state.profile.bestStreak || 0, state.profile.streak || 0)), l: 'Best Streak' },
+        { v: String(state.profile.maxAtk || 0), l: 'Peak ATK' },
+        { v: String(state.profile.shieldsBroken || 0), l: 'Shields Broken' },
+        { v: String(state.profile.gauntletWins || 0), l: '4v4 Wins' }
+      ];
+      statsGrid.innerHTML = cells
+        .map((c) => `<div class="career-stat-box"><div class="career-stat-val">${c.v}</div><div class="career-stat-lbl">${c.l}</div></div>`)
+        .join('');
+    }
     grid.innerHTML = (DATA.achievements || [])
       .map((a) => {
         const unlocked = state.profile.trophies.includes(a.id);
@@ -249,6 +285,65 @@
         </div>`;
       })
       .join('');
+  }
+
+  function renderCodexDialog() {
+    const docGrid = document.getElementById('codex-doctrines-grid');
+    const kwGrid = document.getElementById('codex-keywords-grid');
+    const synList = document.getElementById('codex-synergy-list');
+    const secList = document.getElementById('codex-shields-list');
+
+    if (docGrid) {
+      docGrid.innerHTML = (DATA.councilDoctrines || [])
+        .map((d) => `
+          <div class="codex-card">
+            <div class="codex-pillar">${d.pillar}</div>
+            <div class="codex-doctrine">${d.doctrine}</div>
+            <div class="codex-upgrade">${d.upgrade}</div>
+          </div>`)
+        .join('');
+    }
+    if (kwGrid) {
+      kwGrid.innerHTML = Object.entries(KEYWORD_RULES)
+        .map(([name, rule]) => `<div class="codex-kw-item"><strong>${name}</strong><span>${rule.hint}</span></div>`)
+        .join('');
+    }
+    if (synList) {
+      const tiers = [
+        '⚡ Valhalla Trio (3 Vikings): +3 PWR / +1 DMG (+1 extra with Commander)',
+        '🧀 Titletown Trio (3 Packers): +3 PWR / +1 DMG (+1 extra with Commander)',
+        '⚡/🧀 Team Duo (2 Vikings or 2 Packers): +2 PWR',
+        '⭐ All-Star Alliance (3+ Different NFL Teams): +1 DMG',
+        '👑 Commander Keyword (Isaiah / David): +1 Squad PWR stacks with every tier'
+      ];
+      synList.innerHTML = tiers.map((t) => `<li>${t}</li>`).join('');
+    }
+    if (secList) {
+      secList.innerHTML = (DATA.securityTriggers || [])
+        .map((s) => `<li><strong>${s.icon} ${s.name}:</strong> ${s.desc}</li>`)
+        .join('');
+    }
+  }
+
+  /* ---------- MIYAMOTO TACTILE CLASH JUICE ---------- */
+  function spawnFloatFx(boxId, text, variant = '') {
+    const box = document.getElementById(boxId);
+    if (!box) return;
+    const tag = document.createElement('div');
+    tag.className = `clash-float-fx ${variant}`;
+    tag.setAttribute('aria-hidden', 'true');
+    tag.textContent = text;
+    box.appendChild(tag);
+    setTimeout(() => tag.remove(), 1080);
+  }
+
+  function pulseFighter(boxId, cls) {
+    const box = document.getElementById(boxId);
+    if (!box) return;
+    box.classList.remove(cls);
+    void box.offsetWidth;
+    box.classList.add(cls);
+    setTimeout(() => box.classList.remove(cls), 460);
   }
 
   /* ---------- TOAST ---------- */
@@ -1756,6 +1851,14 @@
       trophyDialog?.showModal();
     });
 
+    const codexDialog = document.getElementById('codex-dialog');
+    document.getElementById('open-codex-btn')?.addEventListener('click', () => {
+      renderCodexDialog();
+      codexDialog?.showModal();
+      unlockTrophy('council-scholar');
+      AUDIO.playCardFlip();
+    });
+
     const compareDialog = document.getElementById('compare-dialog');
     const openCompare = () => {
       state.compareLvlA = null;
@@ -1980,6 +2083,38 @@
   }
 
   function getOpponent() {
+    if (state.oppMode === 'gauntlet') {
+      const squads = DATA.gauntletSquads || [];
+      const sq = squads.find((s) => s.id === state.gauntletId) || squads[0];
+      if (sq) {
+        state.gauntletId = sq.id;
+        const roundIdx = Math.min(sq.cards.length - 1, Math.max(0, state.round - 1));
+        const cId = sq.cards[roundIdx];
+        const opp = state.cards.find((c) => c.id === cId) || state.cards[0];
+        const oppLvl = state.duelFormat === 'ascension' ? Math.min(3, Math.max(1, state.round)) : 3;
+        const oppEvo = getCardEvoAt(opp, oppLvl);
+        return {
+          type: 'gauntlet',
+          id: opp.id,
+          squadId: sq.id,
+          squadName: sq.name,
+          squadBadge: sq.badge,
+          squadCards: sq.cards,
+          clanLabel: sq.clanLabel,
+          name: `${opp.name} #${opp.number}`,
+          image: getEvoImage(opp, oppLvl),
+          visualFx: getEvoVisualFx(opp, oppLvl),
+          objectPos: opp.objectPos,
+          lvl: oppLvl,
+          pwr: oppEvo.power + (sq.bonusPwr || 0),
+          dmg: oppEvo.dmg + (sq.bonusDmg || 0),
+          maxHp: sq.hp || 15,
+          mascotBadge: `${sq.badge} ${sq.name} • R${state.round} L${oppLvl}`,
+          taunt: `“${sq.taunt}”`,
+          evo: oppEvo
+        };
+      }
+    }
     if (state.oppMode === 'crew') {
       const opp = state.cards.find((c) => c.id === state.oppId)
         || state.cards.find((c) => c.id !== state.heroId);
@@ -2033,6 +2168,13 @@
     return Math.max(0, Math.min(cap, target + jitter));
   }
 
+  function ensureLockedOppStake(opp, effOppPwr) {
+    if (state.lockedOppStake === null || state.lockedOppStake > state.oppEnergy) {
+      state.lockedOppStake = computeSmartOppStake(opp, effOppPwr);
+    }
+    return state.lockedOppStake;
+  }
+
   function appendDuelLog(line) {
     const log = document.getElementById('battle-log');
     if (!log) return;
@@ -2071,6 +2213,7 @@
     state.armedInstantId = null;
     state.instantUsed = false;
     state.duelOver = false;
+    state.lockedOppStake = null;
     state.lastClash = null;
     state.lastSecurityEvents = [];
     state.roundHistory = [];
@@ -2191,10 +2334,17 @@
       state.profile.dailyMvpWonDate = todayKey;
     }
     state.duelOver = true;
+    state.profile.matches = (state.profile.matches || 0) + 1;
     state.matchOutcome = { heroWon, xpEarned: heroWon ? 60 + dailyBonus : 0, dailyBonus };
     if (heroWon) {
       state.profile.wins += 1;
       state.profile.streak += 1;
+      state.profile.bestStreak = Math.max(state.profile.bestStreak || 0, state.profile.streak);
+      if (state.oppMode === 'gauntlet') {
+        state.profile.gauntletWins = (state.profile.gauntletWins || 0) + 1;
+        unlockTrophy('gauntlet-champ');
+      }
+      if (state.profile.streak >= 3) unlockTrophy('streak-three');
       saveProfile();
       awardXp(60 + dailyBonus);
       unlockTrophy('first-win');
@@ -2273,6 +2423,8 @@
 
     appendDuelLog(`🧬 LIVE DIGIVOLUTION! ${hero.shortName} ascended to LVL ${nextLvl} [${nextEvo.stage}] (-${memCost} Memory)${effNote}`);
     showToast(`🧬 ${hero.shortName} ASCENDED TO LVL ${nextLvl}: ${nextEvo.stage.toUpperCase()}!`);
+    spawnFloatFx('hero-fighter-box', nextLvl === 3 ? '👑 LVL 3 MAX!' : '🧬 LVL 2 EVO!', 'is-evo');
+    pulseFighter('hero-fighter-box', 'is-evo-surge');
     unlockTrophy('mid-match-evo');
     awardXp(25);
     if (state.oppShields <= 0) {
@@ -2293,10 +2445,70 @@
     const instant = (!state.instantUsed && state.armedInstantId)
       ? DATA.instants.find((ins) => ins.id === state.armedInstantId)
       : null;
-    const bonusAtk = (instant ? instant.bonusAtk : 0) + state.duelBonusAtk + kw.bonusAtk;
+    const instantAtk = instant
+      ? (instant.bonusAtk || 0) + (instant.lowMemBonusAtk && state.memory <= 0 ? instant.lowMemBonusAtk : 0)
+      : 0;
+    const bonusAtk = instantAtk + state.duelBonusAtk + kw.bonusAtk;
     const furyCost = state.furyActive ? 3 : 0;
     const maxStakeAllowed = Math.max(0, state.heroEnergy - furyCost);
-    return { hero, heroLvl, heroEvo, opp, syn, kw, effPwr, effOppPwr, instant, bonusAtk, furyCost, maxStakeAllowed };
+    return { hero, heroLvl, heroEvo, opp, syn, kw, effPwr, effOppPwr, instant, instantAtk, bonusAtk, furyCost, maxStakeAllowed };
+  }
+
+  function renderArcIntel(ctx, scout) {
+    const bar = document.getElementById('arc-intel-bar');
+    const aEl = document.getElementById('arc-awareness');
+    const rEl = document.getElementById('arc-react');
+    const cEl = document.getElementById('arc-control');
+    if (!bar || !aEl || !rEl || !cEl) return;
+
+    if (state.duelOver) {
+      bar.classList.remove('is-revealed');
+      aEl.innerHTML = '<strong>A:</strong> Match concluded.';
+      rEl.innerHTML = `<strong>R:</strong> Final LP ${state.heroHp} vs ${state.oppHp}.`;
+      cEl.innerHTML = '<strong>C:</strong> Copy Box Score or hit Rematch!';
+      return;
+    }
+
+    const roundsLeft = state.maxRounds - state.round + 1;
+    const avgBudget = Math.floor(state.oppEnergy / Math.max(1, roundsLeft));
+    const trailing = state.oppHp < state.heroHp || state.oppShields < state.heroShields;
+    const closeKill = state.heroHp <= ctx.opp.dmg || state.heroShields <= 1;
+    const posture = roundsLeft <= 1
+      ? 'FINAL ROUND ALL-IN'
+      : (closeKill ? 'KILL-SHOT AGGRESSIVE' : (trailing ? 'TRAILING / PUSHING' : (state.oppEnergy >= 8 ? 'ENERGY-RICH' : 'MEASURED')));
+
+    const lockedStake = ensureLockedOppStake(ctx.opp, ctx.effOppPwr);
+    const revealed = Boolean(ctx.instant && ctx.instant.revealIntent);
+    bar.classList.toggle('is-revealed', revealed);
+
+    aEl.innerHTML = `<strong>A:</strong> ${posture} (${state.oppEnergy} NRG / ${roundsLeft}R left)`;
+    if (revealed) {
+      const exactAtk = ctx.effOppPwr * (1 + lockedStake);
+      rEl.innerHTML = `<strong>R:</strong> 🔓 EXACT STAKE: ${lockedStake} NRG (${exactAtk} ATK)`;
+    } else {
+      const estBase = roundsLeft <= 1 ? state.oppEnergy : (closeKill ? avgBudget + 3 : (trailing ? avgBudget + 2 : avgBudget + 1));
+      const lo = Math.max(0, Math.min(state.oppEnergy, estBase - 1));
+      const hi = Math.max(lo, Math.min(state.oppEnergy, estBase + 1));
+      rEl.innerHTML = `<strong>R:</strong> Likely ${lo}–${hi} NRG (${ctx.effOppPwr * (1 + lo)}–${ctx.effOppPwr * (1 + hi)} ATK)`;
+    }
+
+    let controlTip = '';
+    if (revealed) {
+      const exactAtk = ctx.effOppPwr * (1 + lockedStake);
+      const needed = Math.max(0, Math.ceil((exactAtk - ctx.bonusAtk) / ctx.effPwr) - 1);
+      controlTip = needed <= ctx.maxStakeAllowed
+        ? `Stake ${needed} NRG to guarantee exact win!`
+        : 'Enemy too high — bluff 0 NRG & save for next round!';
+    } else if (scout.isLockedWin) {
+      controlTip = 'WIN LOCKED — trim excess NRG or arm Fury!';
+    } else if (ctx.instant && ctx.instant.feintBonus && state.stake <= 1) {
+      controlTip = 'FEINT READY — 0–1 NRG steals +3 NRG & +2 MEM on loss!';
+    } else if (closeKill || roundsLeft <= 1) {
+      controlTip = `High enemy push likely — use 🎯 Lock or 0-NRG Trap bait!`;
+    } else {
+      controlTip = `Push ${Math.min(ctx.maxStakeAllowed, Math.max(1, avgBudget + 1))} NRG or Digivolve for surge!`;
+    }
+    cEl.innerHTML = `<strong>C:</strong> ${controlTip}`;
   }
 
   function computeClashScout(effPwr, bonusAtk, effOppPwr, oppEnergy, projected) {
@@ -2309,7 +2521,8 @@
   }
 
   function renderEnergyControls() {
-    const { heroEvo, syn, kw, effPwr, effOppPwr, instant, bonusAtk, maxStakeAllowed } = getDuelClashContext();
+    const ctx = getDuelClashContext();
+    const { heroEvo, syn, kw, effPwr, effOppPwr, instant, bonusAtk, maxStakeAllowed } = ctx;
     if (state.stake > maxStakeAllowed) state.stake = maxStakeAllowed;
 
     const slider = document.getElementById('stake-slider');
@@ -2322,6 +2535,7 @@
     const projected = effPwr * (1 + state.stake) + bonusAtk;
     const projDmg = heroEvo.dmg + syn.bonusDmg + kw.bonusDmg + (state.furyActive ? 2 : 0);
     const scout = computeClashScout(effPwr, bonusAtk, effOppPwr, state.oppEnergy, projected);
+    renderArcIntel(ctx, scout);
 
     slider.setAttribute('aria-valuetext', `${state.stake} Hype Energy, ${projected} projected attack`);
 
@@ -2454,7 +2668,8 @@
         const cur = DATA.instants.find((x) => x.id === state.armedInstantId);
         document.getElementById('instant-desc').textContent = cur ? `${cur.type}: ${cur.desc}` : 'Optional: Set 1 Face-Down Trap or Instant spell before playing the round.';
         renderEnergyControls();
-        AUDIO.playCardFlip();
+        if (cur && cur.revealIntent) AUDIO.playIntelScan();
+        else AUDIO.playCardFlip();
       });
     });
   }
@@ -2496,6 +2711,7 @@
       <div class="recap-footer">
         <span class="recap-mvp-tag">★ MATCH MVP: ${mvp.heroName} (${mvp.heroAtk} PEAK ATK) &bull; STREAK: ${state.profile.streak}</span>
         <div class="recap-actions">
+          <button id="recap-copy-btn" class="btn btn-emerald btn-sm" type="button">📋 Copy Box Score</button>
           <button id="recap-rematch-btn" class="btn btn-gold btn-sm" type="button">🔄 Rematch</button>
           <button id="recap-next-opp-btn" class="btn btn-cyan btn-sm" type="button">🎲 Next Challenger</button>
           <button id="recap-squad-btn" class="btn btn-ghost btn-sm" type="button">🃏 Edit Squad</button>
@@ -2503,17 +2719,39 @@
       </div>
     `;
 
+    document.getElementById('recap-copy-btn')?.addEventListener('click', async () => {
+      const syn = getSquadSynergy();
+      const modeTag = state.oppMode === 'gauntlet' ? `4v4 GAUNTLET (${opp.squadName || opp.name})` : (state.oppMode === 'rivals' ? `NFL RIVAL (${opp.name})` : `CREW DUEL (${opp.name})`);
+      const lines = [
+        `🏆 B.A.D CARDS 2400 — ${won ? 'VICTORY' : 'DEFEAT'} | ${modeTag}`,
+        `Final: YOU ${state.heroHp} LP (${state.heroShields}🛡️) vs OPP ${state.oppHp} LP (${state.oppShields}🛡️) | ${syn.label}`,
+        ...state.roundHistory.map((r) => `• R${r.round}: ${r.heroName} L${r.heroLvl} (${r.heroAtk} ATK) vs ${r.oppAtk} ATK → ${r.won ? `WIN (-${r.dmgDealt} LP)` : `LOSS (-${r.dmgTaken} LP)`}`),
+        `★ MVP: ${mvp.heroName} (${mvp.heroAtk} Peak ATK) | Streak: ${state.profile.streak} | Play: ${DATA.siteUrl}`
+      ];
+      try {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        showToast('📋 Copied 4-Round Box Score! Paste into the group chat!');
+      } catch (_) {
+        showToast('📋 Box Score ready — share your win on the Crew Wall!');
+      }
+      AUDIO.playCardFlip();
+    });
     document.getElementById('recap-rematch-btn')?.addEventListener('click', () => {
       resetDuelMatch();
       appendDuelLog('🔄 Rematch started — fresh 4-Card Hand & 4 Security Shields ready!');
     });
     document.getElementById('recap-next-opp-btn')?.addEventListener('click', () => {
-      const pool = state.oppMode === 'crew'
-        ? state.cards.filter((c) => c.id !== state.heroId && c.id !== state.oppId)
-        : DATA.rivals.filter((r) => r.id !== state.oppId);
-      if (pool.length) {
-        const next = pool[Math.floor(Math.random() * pool.length)];
-        state.oppId = next.id;
+      if (state.oppMode === 'gauntlet') {
+        const pool = (DATA.gauntletSquads || []).filter((s) => s.id !== state.gauntletId);
+        if (pool.length) state.gauntletId = pool[Math.floor(Math.random() * pool.length)].id;
+      } else {
+        const pool = state.oppMode === 'crew'
+          ? state.cards.filter((c) => c.id !== state.heroId && c.id !== state.oppId)
+          : DATA.rivals.filter((r) => r.id !== state.oppId);
+        if (pool.length) {
+          const next = pool[Math.floor(Math.random() * pool.length)];
+          state.oppId = next.id;
+        }
       }
       resetDuelMatch();
       appendDuelLog(`🎲 New challenger locked in: ${getOpponent().name}!`);
@@ -2598,7 +2836,15 @@
 
     // Opponent picker
     const oPicker = document.getElementById('opponent-picker');
-    if (state.oppMode === 'crew') {
+    const oLabel = document.getElementById('opponent-picker-label');
+    if (oLabel) {
+      oLabel.textContent = state.oppMode === 'gauntlet' ? 'GAUNTLET SQUAD:' : (state.oppMode === 'rivals' ? 'NFL RIVAL:' : 'OPPONENT:');
+    }
+    if (state.oppMode === 'gauntlet') {
+      oPicker.innerHTML = (DATA.gauntletSquads || [])
+        .map((sq) => `<button class="chip ${sq.id === state.gauntletId ? 'active' : ''}" data-pick-opp="${sq.id}" type="button" aria-pressed="${sq.id === state.gauntletId}">${sq.badge} ${sq.name}</button>`)
+        .join('');
+    } else if (state.oppMode === 'crew') {
       oPicker.innerHTML = state.cards
         .filter((c) => c.id !== state.heroId || c.id === state.oppId)
         .map((c) => `<button class="chip ${c.id === state.oppId ? 'active' : ''}" data-pick-opp="${c.id}" type="button" aria-pressed="${c.id === state.oppId}">${c.shortName}</button>`)
@@ -2609,8 +2855,46 @@
         .join('');
     }
     oPicker.querySelectorAll('[data-pick-opp]').forEach((b) => {
-      b.addEventListener('click', () => { state.oppId = b.dataset.pickOpp; resetDuelMatch(); });
+      b.addEventListener('click', () => {
+        if (state.oppMode === 'gauntlet') state.gauntletId = b.dataset.pickOpp;
+        else state.oppId = b.dataset.pickOpp;
+        resetDuelMatch();
+      });
     });
+
+    // 4v4 Gauntlet Enemy Squad Lineup Strip
+    const gStrip = document.getElementById('opp-gauntlet-strip');
+    if (gStrip) {
+      if (state.oppMode === 'gauntlet' && opp.squadCards) {
+        gStrip.hidden = false;
+        gStrip.innerHTML = `
+          <div class="opp-gauntlet-head">
+            <span>${opp.squadBadge} ENEMY 4v4 SQUAD: ${opp.squadName}</span>
+            <span>${opp.clanLabel}</span>
+          </div>
+          <div class="opp-gauntlet-grid">
+            ${opp.squadCards.map((cid, idx) => {
+              const c = state.cards.find((x) => x.id === cid);
+              if (!c) return '';
+              const rNum = idx + 1;
+              const isCur = !state.duelOver && rNum === state.round;
+              const isSpent = rNum < state.round || (state.duelOver && rNum <= state.roundHistory.length);
+              const rLvl = state.duelFormat === 'ascension' ? Math.min(3, rNum) : 3;
+              return `
+                <div class="opp-gauntlet-slot ${isCur ? 'is-active' : ''} ${isSpent ? 'is-spent' : ''}">
+                  <img src="${getEvoImage(c, rLvl)}" alt="${c.shortName}" decoding="async" style="object-position:${c.objectPos || 'center 10%'};" />
+                  <div class="opp-gauntlet-meta">
+                    <div class="opp-gauntlet-name">R${rNum}: ${c.shortName}</div>
+                    <div class="opp-gauntlet-sub">${isSpent ? '✓ FOUGHT' : (isCur ? `⚔️ LIVE L${rLvl}` : `NEXT L${rLvl}`)}</div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>`;
+      } else {
+        gStrip.hidden = true;
+        gStrip.innerHTML = '';
+      }
+    }
 
     const syn = getSquadSynergy();
     const synPill = document.getElementById('duel-synergy-pill');
@@ -2685,7 +2969,7 @@
 
     // Opponent Fighter Visuals
     const oppVis = document.getElementById('battle-opp-visual');
-    oppVis.innerHTML = opp.type === 'crew'
+    oppVis.innerHTML = (opp.type === 'crew' || opp.type === 'gauntlet')
       ? `<img class="fighter-avatar" src="${opp.image}" data-visual-fx="${opp.visualFx || 'base'}" alt="${opp.name}" decoding="async" style="object-position:${opp.objectPos || 'center 10%'};border-color:#ef4444;" />`
       : `<div class="rival-emblem">${opp.badge}</div>`;
     document.getElementById('battle-opp-name').textContent = opp.name;
@@ -2697,9 +2981,14 @@
 
     const oppInh = document.getElementById('opp-inherited-stack');
     if (oppInh) {
-      oppInh.innerHTML = opp.type === 'crew' && opp.lvl >= 2
-        ? `<div class="inherited-chip" style="border-left-color:#ef4444;background:rgba(239,68,68,0.12);color:#fecaca;">🧬 Opponent Ascended to LVL ${opp.lvl}</div>`
-        : '';
+      const oppChips = [];
+      if (opp.type === 'gauntlet' && opp.clanLabel) {
+        oppChips.push(`<div class="inherited-chip" style="border-left-color:#f5b942;background:rgba(245,185,66,0.12);color:#fde68a;">${opp.clanLabel}</div>`);
+      }
+      if ((opp.type === 'crew' || opp.type === 'gauntlet') && opp.lvl >= 2) {
+        oppChips.push(`<div class="inherited-chip" style="border-left-color:#ef4444;background:rgba(239,68,68,0.12);color:#fecaca;">🧬 Opponent Ascended to LVL ${opp.lvl}</div>`);
+      }
+      oppInh.innerHTML = oppChips.join('');
     }
 
     const heroClashPill = document.getElementById('hero-last-clash');
@@ -2754,7 +3043,7 @@
     const kw = getActiveKeywordBonuses(hero, heroLvl, opp.pwr);
 
     const effOppPwr = Math.max(1, opp.pwr - kw.oppPwrReduce);
-    const oppStake = computeSmartOppStake(opp, effOppPwr);
+    const oppStake = ensureLockedOppStake(opp, effOppPwr);
 
     const usedInstant = (!state.instantUsed && state.armedInstantId)
       ? DATA.instants.find((x) => x.id === state.armedInstantId)
@@ -2771,13 +3060,26 @@
 
     const revengePwr = state.revengeActive ? 2 : 0;
     const effPwr = heroEvo.power + syn.bonusPwr + kw.bonusPwr + revengePwr;
-    const heroAtk = effPwr * (1 + state.stake) + (usedInstant ? usedInstant.bonusAtk : 0) + state.duelBonusAtk + kw.bonusAtk;
+    const instantAtk = usedInstant
+      ? (usedInstant.bonusAtk || 0) + (usedInstant.lowMemBonusAtk && state.memory <= 0 ? usedInstant.lowMemBonusAtk : 0)
+      : 0;
+    const heroAtk = effPwr * (1 + state.stake) + instantAtk + state.duelBonusAtk + kw.bonusAtk;
     const oppAtk = effOppPwr * (1 + oppStake);
+    if (heroAtk > (state.profile.maxAtk || 0)) {
+      state.profile.maxAtk = heroAtk;
+      saveProfile();
+    }
 
     if (usedInstant) {
       state.instantUsed = true;
       state.armedInstantId = null;
       unlockTrophy('trap-master');
+      if (usedInstant.healHero || usedInstant.restoreShield) {
+        if (usedInstant.healHero) state.heroHp = Math.min(state.heroMaxHp, state.heroHp + usedInstant.healHero);
+        if (usedInstant.restoreShield) state.heroShields = Math.min(4, state.heroShields + usedInstant.restoreShield);
+        spawnFloatFx('hero-fighter-box', `👑 +${usedInstant.healHero || 0} LP / +${usedInstant.restoreShield || 0}🛡️`, 'is-heal');
+        appendDuelLog(`👑 INFINITE GAME RALLY! Restored +${usedInstant.healHero || 0} LP & +${usedInstant.restoreShield || 0} Shield!`);
+      }
     }
 
     const heroBox = document.getElementById('hero-fighter-box');
@@ -2822,8 +3124,15 @@
       state.oppHp = Math.max(0, state.oppHp - dealt);
       roundDmgDealt = dealt;
       roundShieldsBroken = actualBroken;
+      if (actualBroken > 0) {
+        state.profile.shieldsBroken = (state.profile.shieldsBroken || 0) + actualBroken;
+        saveProfile();
+      }
+      if (state.stake <= 1) unlockTrophy('shadow-bluff');
 
       if (state.furyActive) unlockTrophy('fury-clash');
+      spawnFloatFx('opp-fighter-box', `-${dealt} LP${actualBroken ? ` • -${actualBroken}🛡️` : ''}`, 'is-dmg');
+      pulseFighter('opp-fighter-box', 'is-impact-hit');
 
       heroBox.classList.add('round-win'); heroBox.classList.remove('round-loss');
       oppBox.classList.add('round-loss'); oppBox.classList.remove('round-win');
@@ -2847,8 +3156,23 @@
       if (usedInstant && usedInstant.reflectDmg) {
         state.oppHp = Math.max(0, state.oppHp - usedInstant.reflectDmg);
         shiftMemory(2);
+        spawnFloatFx('opp-fighter-box', `🪞 -${usedInstant.reflectDmg} LP`, 'is-dmg');
         appendDuelLog(`🪞 TRAP ACTIVATED! Mirror Sack reflected ${usedInstant.reflectDmg} DMG back to ${opp.name} & shifted +2 Memory!`);
       }
+
+      // Sun Tzu Art of War: Feint Trap (0-1 NRG bluff steal!)
+      if (usedInstant && usedInstant.feintBonus && state.stake <= 1) {
+        const stolen = Math.min(3, state.oppEnergy);
+        state.oppEnergy = Math.max(0, state.oppEnergy - stolen);
+        state.heroEnergy = Math.min(12, state.heroEnergy + 3);
+        shiftMemory(2);
+        unlockTrophy('shadow-bluff');
+        spawnFloatFx('hero-fighter-box', '⚔️ FEINT +3 NRG!', 'is-heal');
+        appendDuelLog(`⚔️ ART OF WAR FEINT! Your ${state.stake}-NRG bluff stole +3 NRG (-${stolen} Opp) & surged +2 Memory!`);
+      }
+
+      spawnFloatFx('hero-fighter-box', `-${taken} LP`, 'is-dmg');
+      pulseFighter('hero-fighter-box', 'is-impact-hit');
 
       if (state.heroShields > 0) {
         state.heroShields -= 1;
@@ -2898,6 +3222,7 @@
       finalizeDuelMatch(heroWon, opp, hero);
     } else {
       state.round += 1;
+      state.lockedOppStake = null;
       // Memory Gauge grants bonus next-round NRG!
       if (state.memory > 0) {
         const bonus = state.memory >= 3 ? 2 : 1;
@@ -3175,8 +3500,68 @@
         });
         btn.classList.add('active');
         btn.setAttribute('aria-pressed', 'true');
+        if (state.oppMode === 'gauntlet') {
+          AUDIO.playGauntletHorn();
+          showToast('👑 4v4 GRAND COUNCIL SQUAD GAUNTLET ACTIVATED!');
+        }
         resetDuelMatch();
       });
+    });
+
+    // World 1-1 Quick-Start Guide dismiss persistence
+    const w11Bar = document.getElementById('world11-bar');
+    if (w11Bar && state.profile.hideWorld11) w11Bar.hidden = true;
+    document.getElementById('world11-dismiss-btn')?.addEventListener('click', () => {
+      if (w11Bar) w11Bar.hidden = true;
+      state.profile.hideWorld11 = true;
+      saveProfile();
+    });
+
+    // Forge × Korolev Zero-Lag Keyboard Duel Controls (1-4 Hand, E Evolve, F Fury, R Reset, Enter Clash)
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.querySelector('dialog[open]')) return;
+      const tag = (e.target && e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+
+      const battleEl = document.getElementById('battle');
+      if (!battleEl) return;
+      const rect = battleEl.getBoundingClientRect();
+      const inArenaView = rect.top < window.innerHeight * 0.85 && rect.bottom > 120;
+      if (!inArenaView) return;
+
+      const k = e.key.toLowerCase();
+      if (k >= '1' && k <= '4') {
+        const idx = Number(k) - 1;
+        const cardId = state.hand[idx];
+        if (cardId && !state.usedCards.has(cardId) && !state.duelOver) {
+          e.preventDefault();
+          state.heroId = cardId;
+          state.duelBonusAtk = 0;
+          state.evolvedThisRound = false;
+          AUDIO.playCardFlip();
+          renderDuelArena();
+        }
+      } else if (k === 'e') {
+        const evoBtn = document.getElementById('live-digivolve-btn');
+        if (evoBtn && !evoBtn.disabled) {
+          e.preventDefault();
+          digivolveActiveHero();
+        }
+      } else if (k === 'f') {
+        const furyBtn = document.getElementById('fury-toggle-btn');
+        if (furyBtn && !furyBtn.disabled) {
+          e.preventDefault();
+          furyBtn.click();
+        }
+      } else if (k === 'r') {
+        e.preventDefault();
+        resetDuelMatch();
+        appendDuelLog('🔄 Keyboard Reset (R) — Fresh 4-Round Match ready!');
+      } else if (e.key === 'Enter' && tag !== 'button' && tag !== 'a') {
+        e.preventDefault();
+        playDuelRound();
+      }
     });
 
     document.getElementById('fury-toggle-btn')?.addEventListener('click', () => {
