@@ -2996,6 +2996,19 @@ dialog.squad-drawer:modal {
   color: #bae6fd;
 }
 
+.duel-kw-chip.is-opp-live {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.62);
+  color: #fecaca;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.22);
+}
+
+.duel-kw-chip.is-opp-armed {
+  background: rgba(249, 115, 22, 0.14);
+  border-color: rgba(249, 115, 22, 0.5);
+  color: #fed7aa;
+}
+
 /* Interactive Head-to-Head Matchup Comparator */
 .compare-controls-row {
   display: grid;
@@ -3053,9 +3066,14 @@ dialog.squad-drawer:modal {
   .compare-swap-wrap {
     justify-content: flex-start;
   }
-  .vault-sort-select {
+  .vault-sort-select,
+  .search-input {
     width: 100%;
     min-width: 0;
+    min-block-size: 40px;
+  }
+  .stake-slider {
+    min-block-size: 36px;
   }
   .btn {
     min-block-size: 40px;
@@ -3565,7 +3583,8 @@ dialog.squad-drawer:modal {
   .fury-btn,
   .compare-lvl-btn,
   .search-input,
-  .vault-sort-select {
+  .vault-sort-select,
+  .stake-slider {
     min-block-size: 40px;
   }
 }

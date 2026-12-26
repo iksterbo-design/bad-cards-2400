@@ -1988,7 +1988,7 @@
     Blizzard: { hint: '-1 Opp PWR', check: () => true, apply: (b) => { b.oppPwrReduce += 1; } },
     Trample: { hint: '+1 DMG @10+ win', armed: true, check: () => false, apply: (b) => { b.hasTrample = true; } },
     'Double Strike': { hint: '+1 Shield @15+ win', armed: true, check: () => false, apply: (b) => { b.extraShieldBreak += 1; } },
-    Menace: { hint: '+3 ATK vs <Max LP', check: () => state.oppHp < state.oppMaxHp, apply: (b) => { b.bonusAtk += 3; } },
+    Menace: { hint: '+3 ATK vs &lt;Max LP', check: () => state.oppHp < state.oppMaxHp, apply: (b) => { b.bonusAtk += 3; } },
     Intimidate: { hint: '-1 Opp NRG on win', armed: true, check: () => false, apply: (b) => { b.drainOnWin += 1; } },
     Commander: { hint: '+1 Squad PWR', check: () => true, apply: () => {} },
     Vigilance: { hint: '-1 Taken @+MEM', check: () => state.memory > 0, apply: (b) => { b.dmgReduce += 1; } },
@@ -2051,6 +2051,76 @@
     return b;
   }
 
+  const RIVAL_KEYWORDS = {
+    packers: ['Blizzard', 'Lambeau Leap'],
+    eagles: ['Blitz', 'Flying'],
+    lions: ['Menace', 'Comeback'],
+    chiefs: ['Dynasty', 'Clutch']
+  };
+
+  function getOpponentKeywordBonuses(opp, heroBasePwr) {
+    const kw = Array.isArray(opp.keywords) ? opp.keywords : [];
+    const b = {
+      bonusPwr: 0,
+      bonusAtk: 0,
+      bonusDmg: 0,
+      dmgReduce: 0,
+      heroPwrReduce: 0,
+      drainOnWin: 0,
+      extraShieldBreak: 0,
+      hasTrample: false,
+      notes: [],
+      chips: []
+    };
+
+    const OPP_RULES = {
+      Blitz: { hint: '+4 ATK R1', check: () => state.round === 1, apply: (x) => { x.bonusAtk += 4; } },
+      Haste: { hint: '+4 ATK R1', check: () => state.round === 1, apply: (x) => { x.bonusAtk += 4; } },
+      Flying: { hint: '+2 ATK', check: () => true, apply: (x) => { x.bonusAtk += 2; } },
+      Clutch: { hint: '+5 ATK R3-4', check: () => state.round >= 3, apply: (x) => { x.bonusAtk += 5; } },
+      Gunslinger: { hint: '+6 ATK @4+ NRG', check: () => state.oppEnergy >= 4, apply: (x) => { x.bonusAtk += 6; } },
+      Launch: { hint: '+6 ATK @4+ NRG', check: () => state.oppEnergy >= 4, apply: (x) => { x.bonusAtk += 6; } },
+      Precision: { hint: '+3 ATK', check: () => true, apply: (x) => { x.bonusAtk += 3; } },
+      Dynasty: { hint: '+1 DMG after win', check: () => state.roundHistory.some((r) => !r.won), apply: (x) => { x.bonusDmg += 1; } },
+      Ward: { hint: '-1 Taken DMG', check: () => true, apply: (x) => { x.dmgReduce += 1; } },
+      Blizzard: { hint: '-1 Your PWR', check: () => true, apply: (x) => { x.heroPwrReduce += 1; } },
+      Trample: { hint: '+1 DMG @10+ win', armed: true, check: () => false, apply: (x) => { x.hasTrample = true; } },
+      'Double Strike': { hint: '+1 Shield @15+ win', armed: true, check: () => false, apply: (x) => { x.extraShieldBreak += 1; } },
+      Menace: { hint: '+3 ATK vs &lt;Max LP', check: () => state.heroHp < state.heroMaxHp, apply: (x) => { x.bonusAtk += 3; } },
+      Intimidate: { hint: '-1 Your NRG on win', armed: true, check: () => false, apply: (x) => { x.drainOnWin += 1; } },
+      Commander: { hint: '+1 Squad PWR', check: () => opp.type === 'gauntlet', apply: (x) => { x.bonusPwr += 1; } },
+      Vigilance: { hint: '-1 Taken @-MEM', check: () => state.memory < 0, apply: (x) => { x.dmgReduce += 1; } },
+      Comeback: { hint: '+2 PWR trailing', check: () => state.oppHp < state.heroHp || state.oppShields < state.heroShields, apply: (x) => { x.bonusPwr += 2; } },
+      'Star Power': { hint: '+4 ATK @4+ NRG', check: () => state.oppEnergy >= 4, apply: (x) => { x.bonusAtk += 4; } },
+      'Ice Veins': { hint: '+4 ATK @≤3 NRG', check: () => state.oppEnergy <= 3, apply: (x) => { x.bonusAtk += 4; } },
+      'Hail Mary': { hint: '+7 ATK R4', check: () => state.round === 4, apply: (x) => { x.bonusAtk += 7; } },
+      'Boss Mode': { hint: '+1 PWR vs 9+ PWR', check: () => heroBasePwr >= 9, apply: (x) => { x.bonusPwr += 1; } },
+      'Lambeau Leap': { hint: '+5 ATK @≤2 Shields', check: () => state.heroShields <= 2, apply: (x) => { x.bonusAtk += 5; } }
+    };
+
+    kw.forEach((name) => {
+      const rule = OPP_RULES[name];
+      if (!rule) return;
+      const live = Boolean(rule.check());
+      if (live || rule.armed) rule.apply(b);
+      if (live || rule.armed) b.notes.push(`${name} (${rule.hint})`);
+      b.chips.push({ name, hint: rule.hint, live, armed: Boolean(rule.armed) });
+    });
+
+    return b;
+  }
+
+  function ensureDistinctCrewOpponent() {
+    if (state.oppMode !== 'crew') return;
+    if (state.oppId !== state.heroId && !state.hand.includes(state.oppId)) return;
+    const alt = state.cards.find((c) => !state.hand.includes(c.id) && c.id !== state.heroId)
+      || state.cards.find((c) => c.id !== state.heroId);
+    if (alt && alt.id !== state.oppId) {
+      state.oppId = alt.id;
+      state.lockedOppStake = null;
+    }
+  }
+
   /* ---------- TACTICAL 4-ROUND DIGIMON × URBAN RIVALS DUEL ENGINE ---------- */
   function buildDuelHand() {
     const hand = [...state.squad];
@@ -2068,6 +2138,7 @@
         state.duelLevels[c.id] = state.duelFormat === 'ascension' ? 1 : getCardLevel(c);
       }
     });
+    ensureDistinctCrewOpponent();
   }
 
   function getDuelLevel(cardId) {
@@ -2111,12 +2182,14 @@
           maxHp: sq.hp || 15,
           mascotBadge: `${sq.badge} ${sq.name} • R${state.round} L${oppLvl}`,
           taunt: `“${sq.taunt}”`,
+          keywords: opp.keywords || [],
           evo: oppEvo
         };
       }
     }
     if (state.oppMode === 'crew') {
-      const opp = state.cards.find((c) => c.id === state.oppId)
+      const opp = state.cards.find((c) => c.id === state.oppId && c.id !== state.heroId && !state.hand.includes(c.id))
+        || state.cards.find((c) => !state.hand.includes(c.id) && c.id !== state.heroId)
         || state.cards.find((c) => c.id !== state.heroId);
       state.oppId = opp.id;
       const oppLvl = state.duelFormat === 'ascension' ? Math.min(3, Math.max(1, state.round)) : getCardLevel(opp);
@@ -2134,6 +2207,7 @@
         maxHp: 14,
         mascotBadge: oppEvo.mascotBadge,
         taunt: opp.quote || opp.subtitle,
+        keywords: opp.keywords || [],
         evo: oppEvo
       };
     }
@@ -2150,6 +2224,7 @@
       dmg: r.duelDamage,
       maxHp: r.hp,
       taunt: `“${r.taunt}”`,
+      keywords: RIVAL_KEYWORDS[r.id] || ['Precision'],
       mascotBadge: `${r.badge} NFL RIVAL • ${r.ovr} OVR`
     };
   }
@@ -2440,8 +2515,12 @@
     const opp = getOpponent();
     const syn = getSquadSynergy();
     const kw = getActiveKeywordBonuses(hero, heroLvl, opp.pwr);
-    const effPwr = heroEvo.power + syn.bonusPwr + kw.bonusPwr + (state.revengeActive ? 2 : 0);
-    const effOppPwr = Math.max(1, opp.pwr - kw.oppPwrReduce);
+    const heroBasePwr = heroEvo.power + syn.bonusPwr + kw.bonusPwr + (state.revengeActive ? 2 : 0);
+    const oppKw = getOpponentKeywordBonuses(opp, heroBasePwr);
+    const effPwr = Math.max(1, heroBasePwr - oppKw.heroPwrReduce);
+    const effOppPwr = Math.max(1, opp.pwr + oppKw.bonusPwr - kw.oppPwrReduce);
+    const oppBonusAtk = oppKw.bonusAtk;
+    const oppProjDmg = opp.dmg + oppKw.bonusDmg;
     const instant = (!state.instantUsed && state.armedInstantId)
       ? DATA.instants.find((ins) => ins.id === state.armedInstantId)
       : null;
@@ -2451,7 +2530,7 @@
     const bonusAtk = instantAtk + state.duelBonusAtk + kw.bonusAtk;
     const furyCost = state.furyActive ? 3 : 0;
     const maxStakeAllowed = Math.max(0, state.heroEnergy - furyCost);
-    return { hero, heroLvl, heroEvo, opp, syn, kw, effPwr, effOppPwr, instant, instantAtk, bonusAtk, furyCost, maxStakeAllowed };
+    return { hero, heroLvl, heroEvo, opp, syn, kw, oppKw, effPwr, effOppPwr, oppBonusAtk, oppProjDmg, instant, instantAtk, bonusAtk, furyCost, maxStakeAllowed };
   }
 
   function renderArcIntel(ctx, scout) {
@@ -2472,7 +2551,7 @@
     const roundsLeft = state.maxRounds - state.round + 1;
     const avgBudget = Math.floor(state.oppEnergy / Math.max(1, roundsLeft));
     const trailing = state.oppHp < state.heroHp || state.oppShields < state.heroShields;
-    const closeKill = state.heroHp <= ctx.opp.dmg || state.heroShields <= 1;
+    const closeKill = state.heroHp <= ctx.oppProjDmg || state.heroShields <= 1;
     const posture = roundsLeft <= 1
       ? 'FINAL ROUND ALL-IN'
       : (closeKill ? 'KILL-SHOT AGGRESSIVE' : (trailing ? 'TRAILING / PUSHING' : (state.oppEnergy >= 8 ? 'ENERGY-RICH' : 'MEASURED')));
@@ -2483,18 +2562,20 @@
 
     aEl.innerHTML = `<strong>A:</strong> ${posture} (${state.oppEnergy} NRG / ${roundsLeft}R left)`;
     if (revealed) {
-      const exactAtk = ctx.effOppPwr * (1 + lockedStake);
+      const exactAtk = ctx.effOppPwr * (1 + lockedStake) + ctx.oppBonusAtk;
       rEl.innerHTML = `<strong>R:</strong> 🔓 EXACT STAKE: ${lockedStake} NRG (${exactAtk} ATK)`;
     } else {
       const estBase = roundsLeft <= 1 ? state.oppEnergy : (closeKill ? avgBudget + 3 : (trailing ? avgBudget + 2 : avgBudget + 1));
       const lo = Math.max(0, Math.min(state.oppEnergy, estBase - 1));
       const hi = Math.max(lo, Math.min(state.oppEnergy, estBase + 1));
-      rEl.innerHTML = `<strong>R:</strong> Likely ${lo}–${hi} NRG (${ctx.effOppPwr * (1 + lo)}–${ctx.effOppPwr * (1 + hi)} ATK)`;
+      const atkLo = ctx.effOppPwr * (1 + lo) + ctx.oppBonusAtk;
+      const atkHi = ctx.effOppPwr * (1 + hi) + ctx.oppBonusAtk;
+      rEl.innerHTML = `<strong>R:</strong> Likely ${lo}–${hi} NRG (${atkLo}–${atkHi} ATK)`;
     }
 
     let controlTip = '';
     if (revealed) {
-      const exactAtk = ctx.effOppPwr * (1 + lockedStake);
+      const exactAtk = ctx.effOppPwr * (1 + lockedStake) + ctx.oppBonusAtk;
       const needed = Math.max(0, Math.ceil((exactAtk - ctx.bonusAtk) / ctx.effPwr) - 1);
       controlTip = needed <= ctx.maxStakeAllowed
         ? `Stake ${needed} NRG to guarantee exact win!`
@@ -2511,10 +2592,10 @@
     cEl.innerHTML = `<strong>C:</strong> ${controlTip}`;
   }
 
-  function computeClashScout(effPwr, bonusAtk, effOppPwr, oppEnergy, projected) {
-    const oppMinAtk = effOppPwr;
-    const oppMaxAtk = effOppPwr * (1 + oppEnergy);
-    const minOppWinStake = Math.floor(projected / effOppPwr);
+  function computeClashScout(effPwr, bonusAtk, effOppPwr, oppBonusAtk, oppEnergy, projected) {
+    const oppMinAtk = effOppPwr + oppBonusAtk;
+    const oppMaxAtk = effOppPwr * (1 + oppEnergy) + oppBonusAtk;
+    const minOppWinStake = Math.max(0, Math.floor((projected - oppBonusAtk) / effOppPwr));
     const lockStake = Math.max(0, Math.ceil((oppMaxAtk - bonusAtk) / effPwr) - 1);
     const isLockedWin = minOppWinStake > oppEnergy;
     return { oppMinAtk, oppMaxAtk, minOppWinStake, lockStake, isLockedWin };
@@ -2522,7 +2603,7 @@
 
   function renderEnergyControls() {
     const ctx = getDuelClashContext();
-    const { heroEvo, syn, kw, effPwr, effOppPwr, instant, bonusAtk, maxStakeAllowed } = ctx;
+    const { heroEvo, syn, kw, oppKw, effPwr, effOppPwr, oppBonusAtk, oppProjDmg, instant, bonusAtk, maxStakeAllowed } = ctx;
     if (state.stake > maxStakeAllowed) state.stake = maxStakeAllowed;
 
     const slider = document.getElementById('stake-slider');
@@ -2530,11 +2611,16 @@
     slider.value = String(state.stake);
 
     const oppPwrEl = document.getElementById('opp-pwr-val');
-    if (oppPwrEl) oppPwrEl.textContent = kw.oppPwrReduce > 0 ? `${effOppPwr} (-${kw.oppPwrReduce})` : String(effOppPwr);
+    if (oppPwrEl) {
+      const pwrMod = oppKw.bonusPwr - kw.oppPwrReduce;
+      oppPwrEl.textContent = pwrMod !== 0 ? `${effOppPwr} (${pwrMod > 0 ? '+' : ''}${pwrMod})` : String(effOppPwr);
+    }
+    const oppDmgEl = document.getElementById('opp-dmg-val');
+    if (oppDmgEl) oppDmgEl.textContent = String(oppProjDmg);
 
     const projected = effPwr * (1 + state.stake) + bonusAtk;
     const projDmg = heroEvo.dmg + syn.bonusDmg + kw.bonusDmg + (state.furyActive ? 2 : 0);
-    const scout = computeClashScout(effPwr, bonusAtk, effOppPwr, state.oppEnergy, projected);
+    const scout = computeClashScout(effPwr, bonusAtk, effOppPwr, oppBonusAtk, state.oppEnergy, projected);
     renderArcIntel(ctx, scout);
 
     slider.setAttribute('aria-valuetext', `${state.stake} Hype Energy, ${projected} projected attack`);
@@ -2550,7 +2636,8 @@
       btn.setAttribute('aria-pressed', String(isSelected));
     });
 
-    document.getElementById('hero-pwr-val').textContent = String(effPwr);
+    const heroPwrEl = document.getElementById('hero-pwr-val');
+    if (heroPwrEl) heroPwrEl.textContent = oppKw.heroPwrReduce > 0 ? `${effPwr} (-${oppKw.heroPwrReduce})` : String(effPwr);
     document.getElementById('hero-dmg-val').textContent = String(projDmg);
     document.getElementById('stake-val-label').textContent = `${state.stake}${state.furyActive ? ' + 3 FURY' : ''}`;
     document.getElementById('stake-formula-hint').textContent = `${effPwr} PWR × ${1 + state.stake}${bonusAtk ? ` + ${bonusAtk}` : ''} = ${projected} ATK`;
@@ -2561,7 +2648,7 @@
       document.getElementById('hero-atk-readout').textContent = String(projected);
       document.getElementById('hero-atk-sub').textContent = `Projected: ${effPwr} × (1 + ${state.stake} NRG)${bonusAtk ? ` + ${bonusAtk}` : ''}`;
       const oppSubEl = document.getElementById('opp-atk-sub');
-      if (oppSubEl) oppSubEl.textContent = `Range: ${scout.oppMinAtk}–${scout.oppMaxAtk} ATK (0–${state.oppEnergy} NRG)`;
+      if (oppSubEl) oppSubEl.textContent = `Range: ${scout.oppMinAtk}–${scout.oppMaxAtk} ATK (0–${state.oppEnergy} NRG${oppBonusAtk ? ` • +${oppBonusAtk} KW` : ''})`;
     }
 
     const scoutPill = document.getElementById('clash-scout-pill');
@@ -2577,7 +2664,8 @@
           scoutPill.textContent = `🛡️ LOCKED WIN • OPP MAX ${scout.oppMaxAtk} ATK`;
         } else if (scout.minOppWinStake === 0) {
           scoutPill.classList.add('is-danger');
-          scoutPill.textContent = `⚠️ TRAILING AT 0 NRG • NEED +${effOppPwr - projected} ATK`;
+          const gap = Math.max(1, scout.oppMinAtk - projected + 1);
+          scoutPill.textContent = `⚠️ TRAILING AT 0 NRG • NEED +${gap} ATK`;
         } else {
           if (scout.minOppWinStake > Math.ceil(state.oppEnergy / 2)) scoutPill.classList.add('is-favored');
           scoutPill.textContent = `🎯 OPP NEEDS ${scout.minOppWinStake}+ NRG TO BEAT ${projected}`;
@@ -2592,6 +2680,17 @@
           const cls = c.live ? 'is-live' : (c.armed ? 'is-armed' : '');
           const icon = c.live ? '⚡' : (c.armed ? '🎯' : '•');
           return `<span class="duel-kw-chip ${cls}" title="${c.name}: ${c.hint}">${icon} ${c.name} <small>${c.hint}</small></span>`;
+        })
+        .join('');
+    }
+
+    const oppKwChipsEl = document.getElementById('opp-keyword-chips');
+    if (oppKwChipsEl) {
+      oppKwChipsEl.innerHTML = oppKw.chips
+        .map((c) => {
+          const cls = c.live ? 'is-opp-live' : (c.armed ? 'is-opp-armed' : '');
+          const icon = c.live ? '🔥' : (c.armed ? '🎯' : '•');
+          return `<span class="duel-kw-chip ${cls}" title="Opponent ${c.name}: ${c.hint}">${icon} ${c.name} <small>${c.hint}</small></span>`;
         })
         .join('');
     }
@@ -2685,23 +2784,27 @@
     }
 
     const won = Boolean(state.matchOutcome && state.matchOutcome.heroWon);
-    const mvp = state.roundHistory.length
+    const hasRounds = state.roundHistory.length > 0;
+    const mvp = hasRounds
       ? state.roundHistory.reduce((best, r) => (r.heroAtk > best.heroAtk ? r : best), state.roundHistory[0])
       : { heroName: getHeroCard().shortName, heroAtk: 0 };
-    const roundsHtml = state.roundHistory
-      .map((r) => `
-        <li class="recap-round-pill ${r.won ? 'win' : 'loss'}">
-          <div class="recap-round-top">
-            <span>R${r.round} • ${r.heroName} (L${r.heroLvl})</span>
-            <span>${r.won ? (r.tie ? 'TIE WIN' : 'WIN') : 'LOSS'}</span>
-          </div>
-          <div class="recap-round-meta">${r.heroAtk} vs ${r.oppAtk} ATK (Opp ${r.oppStake} NRG) &bull; ${r.won ? `-${r.dmgDealt} LP${r.shieldsBroken ? ` / -${r.shieldsBroken}🛡️` : ''}` : `-${r.dmgTaken} LP`}</div>
-        </li>`)
-      .join('');
+    const roundsHtml = hasRounds
+      ? state.roundHistory
+        .map((r) => `
+          <li class="recap-round-pill ${r.won ? 'win' : 'loss'}">
+            <div class="recap-round-top">
+              <span>R${r.round} • ${r.heroName} (L${r.heroLvl})</span>
+              <span>${r.won ? (r.tie ? 'TIE WIN' : 'WIN') : 'LOSS'}</span>
+            </div>
+            <div class="recap-round-meta">${r.heroAtk} vs ${r.oppAtk} ATK (Opp ${r.oppStake} NRG) &bull; ${r.won ? `-${r.dmgDealt} LP${r.shieldsBroken ? ` / -${r.shieldsBroken}🛡️` : ''}` : `-${r.dmgTaken} LP`}</div>
+          </li>`)
+        .join('')
+      : `<li class="recap-round-pill win"><div class="recap-round-top"><span>⚡ R1 • ${getHeroCard().shortName}</span><span>SHIELD KO</span></div><div class="recap-round-meta">Mid-match Digivolution shattered the final Security Shield!</div></li>`;
 
     panel.hidden = false;
     panel.classList.toggle('is-victory', won);
     panel.classList.toggle('is-defeat', !won);
+    const mvpMeta = hasRounds ? `${mvp.heroAtk} PEAK ATK` : '⚡ DIGIVOLVE SHIELD KO';
     panel.innerHTML = `
       <div class="recap-head">
         <div class="recap-title">${won ? '🏆 2400 ARENA VICTORY!' : `💥 ${opp.name} TOOK THIS MATCH`}</div>
@@ -2709,7 +2812,7 @@
       </div>
       <ul class="recap-rounds-list" aria-label="Round by round clash summary">${roundsHtml}</ul>
       <div class="recap-footer">
-        <span class="recap-mvp-tag">★ MATCH MVP: ${mvp.heroName} (${mvp.heroAtk} PEAK ATK) &bull; STREAK: ${state.profile.streak}</span>
+        <span class="recap-mvp-tag">★ MATCH MVP: ${mvp.heroName} (${mvpMeta}) &bull; STREAK: ${state.profile.streak}</span>
         <div class="recap-actions">
           <button id="recap-copy-btn" class="btn btn-emerald btn-sm" type="button">📋 Copy Box Score</button>
           <button id="recap-rematch-btn" class="btn btn-gold btn-sm" type="button">🔄 Rematch</button>
@@ -2846,7 +2949,7 @@
         .join('');
     } else if (state.oppMode === 'crew') {
       oPicker.innerHTML = state.cards
-        .filter((c) => c.id !== state.heroId || c.id === state.oppId)
+        .filter((c) => !state.hand.includes(c.id) && c.id !== state.heroId)
         .map((c) => `<button class="chip ${c.id === state.oppId ? 'active' : ''}" data-pick-opp="${c.id}" type="button" aria-pressed="${c.id === state.oppId}">${c.shortName}</button>`)
         .join('');
     } else {
@@ -3035,14 +3138,8 @@
   function playDuelRound() {
     if (state.duelOver) { resetDuelMatch(); return; }
     state.lastSecurityEvents = [];
-    const hero = getHeroCard();
-    const heroLvl = getDuelLevel(hero.id);
-    const heroEvo = getCardEvoAt(hero, heroLvl);
-    const opp = getOpponent();
-    const syn = getSquadSynergy();
-    const kw = getActiveKeywordBonuses(hero, heroLvl, opp.pwr);
-
-    const effOppPwr = Math.max(1, opp.pwr - kw.oppPwrReduce);
+    const ctx = getDuelClashContext();
+    const { hero, heroLvl, heroEvo, opp, syn, kw, oppKw, effPwr, effOppPwr, oppBonusAtk, oppProjDmg } = ctx;
     const oppStake = ensureLockedOppStake(opp, effOppPwr);
 
     const usedInstant = (!state.instantUsed && state.armedInstantId)
@@ -3058,13 +3155,11 @@
     }
     state.oppEnergy = Math.max(0, state.oppEnergy - oppStake);
 
-    const revengePwr = state.revengeActive ? 2 : 0;
-    const effPwr = heroEvo.power + syn.bonusPwr + kw.bonusPwr + revengePwr;
     const instantAtk = usedInstant
       ? (usedInstant.bonusAtk || 0) + (usedInstant.lowMemBonusAtk && state.memory <= 0 ? usedInstant.lowMemBonusAtk : 0)
       : 0;
     const heroAtk = effPwr * (1 + state.stake) + instantAtk + state.duelBonusAtk + kw.bonusAtk;
-    const oppAtk = effOppPwr * (1 + oppStake);
+    const oppAtk = effOppPwr * (1 + oppStake) + oppBonusAtk;
     if (heroAtk > (state.profile.maxAtk || 0)) {
       state.profile.maxAtk = heroAtk;
       saveProfile();
@@ -3088,7 +3183,7 @@
 
     document.getElementById('hero-atk-readout').textContent = String(heroAtk);
     document.getElementById('opp-atk-readout').textContent = String(oppAtk);
-    document.getElementById('opp-atk-sub').textContent = `Staked ${oppStake} NRG (${effOppPwr} × ${1 + oppStake})`;
+    document.getElementById('opp-atk-sub').textContent = `Staked ${oppStake} NRG (${effOppPwr} × ${1 + oppStake}${oppBonusAtk ? ` + ${oppBonusAtk}` : ''})`;
 
     let roundWon = false;
     let roundTie = false;
@@ -3098,7 +3193,8 @@
 
     if (heroAtk >= oppAtk) {
       roundWon = true;
-      let dealt = heroEvo.dmg + syn.bonusDmg + kw.bonusDmg + (state.furyActive ? 2 : 0);
+      const baseDealt = heroEvo.dmg + syn.bonusDmg + kw.bonusDmg + (state.furyActive ? 2 : 0);
+      let dealt = Math.max(1, baseDealt - oppKw.dmgReduce);
       if (kw.hasTrample && heroAtk - oppAtk >= 10) dealt += 1;
       state.revengeActive = false;
       if (kw.drainOnWin > 0) state.oppEnergy = Math.max(0, state.oppEnergy - kw.drainOnWin);
@@ -3143,13 +3239,16 @@
       banner.textContent = `${isTie ? 'TIEBREAKER WON!' : 'ROUND WON!'} ${heroAtk} ${isTie ? '=' : '>'} ${oppAtk} (-${dealt} LIFE • -${actualBroken} SHIELD)`;
       banner.className = 'round-banner win';
       AUDIO.playImpact(true);
-      appendDuelLog(`⚡ R${state.round}: ${hero.shortName} [L${heroLvl} ${heroEvo.stage}] (${heroAtk} ATK${state.furyActive ? ' + 🔥FURY' : ''}${usedInstant ? ` + ${usedInstant.name}` : ''}) crushed ${opp.name} (${oppAtk} ATK) for -${dealt} Life & shattered ${actualBroken} Shield(s)!`);
+      appendDuelLog(`⚡ R${state.round}: ${hero.shortName} [L${heroLvl} ${heroEvo.stage}] (${heroAtk} ATK${state.furyActive ? ' + 🔥FURY' : ''}${usedInstant ? ` + ${usedInstant.name}` : ''}) crushed ${opp.name} (${oppAtk} ATK) for -${dealt} Life${oppKw.dmgReduce ? ` (Opp Ward -${oppKw.dmgReduce})` : ''} & shattered ${actualBroken} Shield(s)!`);
     } else {
       const blocked = (usedInstant ? usedInstant.blockDmg : 0) + kw.dmgReduce;
-      const taken = Math.max(1, opp.dmg - blocked);
+      let oppDealt = oppProjDmg;
+      if (oppKw.hasTrample && oppAtk - heroAtk >= 10) oppDealt += 1;
+      const taken = Math.max(1, oppDealt - blocked);
       roundDmgTaken = taken;
       state.heroHp = Math.max(0, state.heroHp - taken);
       state.revengeActive = true;
+      if (oppKw.drainOnWin > 0) state.heroEnergy = Math.max(0, state.heroEnergy - oppKw.drainOnWin);
       shiftMemory(1); // Revenge momentum bounce
 
       // Yu-Gi-Oh! Mirror Sack Trap Reflection
@@ -3174,9 +3273,12 @@
       spawnFloatFx('hero-fighter-box', `-${taken} LP`, 'is-dmg');
       pulseFighter('hero-fighter-box', 'is-impact-hit');
 
-      if (state.heroShields > 0) {
-        state.heroShields -= 1;
-        triggerSecurityCheck('hero');
+      const oppShieldBreaks = (oppAtk - heroAtk >= 15 && oppKw.extraShieldBreak > 0) ? Math.min(2, state.heroShields) : Math.min(1, state.heroShields);
+      for (let s = 0; s < oppShieldBreaks; s++) {
+        if (state.heroShields > 0) {
+          state.heroShields -= 1;
+          triggerSecurityCheck('hero');
+        }
       }
 
       oppBox.classList.add('round-win'); oppBox.classList.remove('round-loss');
@@ -3580,10 +3682,10 @@
     document.querySelectorAll('.stake-preset-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (state.duelOver) return;
-        const { effPwr, effOppPwr, bonusAtk, maxStakeAllowed } = getDuelClashContext();
+        const { effPwr, effOppPwr, oppBonusAtk, bonusAtk, maxStakeAllowed } = getDuelClashContext();
         const raw = btn.dataset.stakePreset;
         if (raw === 'lock') {
-          const { lockStake } = computeClashScout(effPwr, bonusAtk, effOppPwr, state.oppEnergy, 0);
+          const { lockStake } = computeClashScout(effPwr, bonusAtk, effOppPwr, oppBonusAtk, state.oppEnergy, 0);
           if (lockStake > maxStakeAllowed) return;
           state.stake = lockStake;
         } else {
