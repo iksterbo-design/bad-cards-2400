@@ -239,17 +239,15 @@ body {
   .nav-links {
     width: 100%;
     order: 3;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    gap: 0.35rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem;
     padding-top: 0.25rem;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
-  .nav-links::-webkit-scrollbar { display: none; }
   .nav-links a {
-    font-size: 0.62rem;
-    padding: 0.24rem 0.58rem;
+    font-size: 0.56rem;
+    padding: 0.2rem 0.48rem;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.045);
     border: 1px solid rgba(255, 255, 255, 0.1);
@@ -2104,6 +2102,52 @@ dialog.squad-drawer:modal {
   color: #ffe28a;
 }
 
+.squad-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.36rem;
+  margin-top: 0.55rem;
+}
+.squad-matrix-item {
+  background: rgba(7, 11, 22, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  padding: 0.34rem 0.48rem;
+}
+.squad-matrix-item.is-active {
+  border-color: rgba(34, 197, 94, 0.62);
+  background: rgba(34, 197, 94, 0.12);
+}
+.squad-matrix-item.is-near {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.09);
+}
+.squad-matrix-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: var(--font-display);
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+.squad-matrix-reward {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: #94a3b8;
+  margin-top: 0.12rem;
+}
+.squad-matrix-item.is-active .squad-matrix-reward { color: #86efac; }
+.squad-matrix-item.is-near .squad-matrix-reward { color: #7dd3fc; }
+.squad-synergy-tip {
+  font-size: 0.72rem;
+  color: #bae6fd;
+  margin-top: 0.48rem;
+  line-height: 1.35;
+}
+
 .squad-slot {
   display: flex;
   align-items: center;
@@ -2166,6 +2210,17 @@ dialog.squad-drawer:modal {
 .squad-bench-btn:hover:not(:disabled) {
   border-color: var(--bad-gold);
   transform: translateY(-1px);
+}
+.squad-bench-btn.is-unlock:not(:disabled) {
+  border-color: rgba(245, 185, 66, 0.55);
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.12), rgba(12, 18, 34, 0.92));
+}
+.squad-bench-unlock {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 700;
+  color: #ffe28a;
+  margin-top: 0.14rem;
 }
 .squad-bench-btn:disabled {
   opacity: 0.45;

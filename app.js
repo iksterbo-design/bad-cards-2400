@@ -1664,6 +1664,54 @@
     showToast(`${preset.label} locked in (${state.squad.length}/4)!`);
   }
 
+  function getSquadMatrixData(cardIds, syn) {
+    const members = (cardIds || []).map((id) => state.cards.find((c) => c.id === id)).filter(Boolean);
+    const valhallaActive = syn.vikCount >= 3 ? 'MAX +3P/+1D' : (syn.vikCount === 2 ? '+2 PWR' : `${syn.vikCount}/2 Duo`);
+    const titletownActive = syn.packCount >= 3 ? 'MAX +3P/+1D' : (syn.packCount === 2 ? '+2 PWR' : `${syn.packCount}/2 Duo`);
+    const allianceActive = syn.uniqueTeams >= 3 ? '+1 DMG' : `${syn.uniqueTeams}/3 Teams`;
+    const commanderActive = syn.hasCommander ? '+1 PWR' : 'Need #11/#92';
+
+    const tiers = [
+      {
+        name: '⚡ Valhalla',
+        count: `${syn.vikCount}/3`,
+        reward: valhallaActive,
+        active: syn.vikCount >= 2,
+        near: (syn.vikCount === 1 || syn.vikCount === 2) && members.length < 4
+      },
+      {
+        name: '🧀 Titletown',
+        count: `${syn.packCount}/3`,
+        reward: titletownActive,
+        active: syn.packCount >= 2,
+        near: (syn.packCount === 1 || syn.packCount === 2) && members.length < 4
+      },
+      {
+        name: '⭐ Alliance',
+        count: `${syn.uniqueTeams}/3`,
+        reward: allianceActive,
+        active: syn.uniqueTeams >= 3 && syn.vikCount < 2 && syn.packCount < 2,
+        near: syn.uniqueTeams === 2 && syn.vikCount < 2 && syn.packCount < 2 && members.length < 4
+      },
+      {
+        name: '👑 Commander',
+        count: syn.hasCommander ? '1/1' : '0/1',
+        reward: commanderActive,
+        active: syn.hasCommander,
+        near: !syn.hasCommander && members.length < 4
+      }
+    ];
+
+    let tip = '';
+    if (syn.vikCount === 2 && members.length === 4) tip = 'Swap 1 non-Viking for a 3rd Vikings card to unlock Valhalla Trio (+1 PWR / +1 DMG).';
+    else if (syn.packCount === 2 && members.length === 4) tip = 'Swap 1 non-Packer for a 3rd Packers card to unlock Titletown Trio (+1 PWR / +1 DMG).';
+    else if (!syn.hasCommander && members.length === 4) tip = 'Swap in Isaiah #11 or David #92 for +1 Squad Commander PWR.';
+    else if (members.length < 4) tip = `Pick ${4 - members.length} more card${4 - members.length === 1 ? '' : 's'} below — glowing badges show exact synergy unlocks.`;
+    else tip = 'Peak clan chemistry locked! Ready for the 4-Round Duel Arena.';
+
+    return { tiers, tip };
+  }
+
   function renderSquadDrawer() {
     const list = document.getElementById('squad-slots-list');
     const synBox = document.getElementById('squad-synergy-box');
@@ -1672,6 +1720,7 @@
 
     const members = state.squad.map((id) => state.cards.find((c) => c.id === id)).filter(Boolean);
     const syn = computeSquadSynergy(state.squad);
+    const matrix = getSquadMatrixData(state.squad, syn);
 
     // Sync active preset highlight
     const squadSet = new Set(state.squad);
@@ -1684,9 +1733,6 @@
 
     const hasBonus = syn.bonusPwr > 0 || syn.bonusDmg > 0;
     synBox.classList.toggle('is-neutral', !hasBonus);
-    const fillHint = members.length < 4
-      ? `<div style="font-size:0.74rem;color:#93c5fd;margin-top:0.25rem;">Pick ${4 - members.length} more below (or Arena auto-fills to 4 cards).</div>`
-      : '';
     synBox.innerHTML = `
       <div class="squad-synergy-title">${syn.label}</div>
       <div>${members.length}/4 Squad Slots &bull; ${syn.totalStars}/${Math.max(1, members.length) * 5} ★ Stars &bull; Base PWR ${syn.totalPwr} / DMG ${syn.totalDmg}</div>
@@ -1695,7 +1741,14 @@
         <span class="squad-syn-pill ${syn.bonusDmg ? 'hot' : ''}">+${syn.bonusDmg} CLASH DMG</span>
         <span class="squad-syn-pill ${syn.hasCommander ? 'hot' : ''}">${syn.hasCommander ? '👑 COMMANDER +1 PWR' : 'NO COMMANDER'}</span>
       </div>
-      ${fillHint}
+      <div class="squad-matrix-grid" aria-label="Live Clan Synergy Matrix">
+        ${matrix.tiers.map((t) => `
+          <div class="squad-matrix-item ${t.active ? 'is-active' : (t.near ? 'is-near' : '')}">
+            <div class="squad-matrix-top"><span>${t.name}</span><span>${t.count}</span></div>
+            <div class="squad-matrix-reward">${t.reward}</div>
+          </div>`).join('')}
+      </div>
+      <div class="squad-synergy-tip">${matrix.tip}</div>
     `;
 
     if (!members.length) {
@@ -1750,12 +1803,25 @@
           ${bench.map((c) => {
             const lvl = getCardLevel(c);
             const evo = getCardEvo(c);
+            let unlockBadge = '';
+            if (!full) {
+              const nextSyn = computeSquadSynergy([...state.squad, c.id]);
+              const dPwr = nextSyn.bonusPwr - syn.bonusPwr;
+              const dDmg = nextSyn.bonusDmg - syn.bonusDmg;
+              if (dPwr > 0 || dDmg > 0) {
+                const parts = [];
+                if (dPwr > 0) parts.push(`+${dPwr} PWR`);
+                if (dDmg > 0) parts.push(`+${dDmg} DMG`);
+                unlockBadge = `<div class="squad-bench-unlock">✨ UNLOCKS ${parts.join(' / ')}</div>`;
+              }
+            }
             return `
-            <button class="squad-bench-btn" data-add-squad="${c.id}" type="button" ${full ? 'disabled' : ''} aria-label="Add ${c.name} #${c.number} to My Squad">
+            <button class="squad-bench-btn ${unlockBadge ? 'is-unlock' : ''}" data-add-squad="${c.id}" type="button" ${full ? 'disabled' : ''} aria-label="Add ${c.name} #${c.number} to My Squad">
               <img src="${getEvoImage(c, lvl)}" alt="" decoding="async" style="object-position:${c.objectPos || 'center 10%'};" />
               <div class="squad-bench-meta">
                 <div class="squad-bench-name">+ ${c.shortName} #${c.number}</div>
                 <div class="squad-bench-sub">${c.team.split(' ').pop()} • P${evo.power}/D${evo.dmg}</div>
+                ${unlockBadge}
               </div>
             </button>`;
           }).join('')}
@@ -1988,7 +2054,7 @@
     Blizzard: { hint: '-1 Opp PWR', check: () => true, apply: (b) => { b.oppPwrReduce += 1; } },
     Trample: { hint: '+1 DMG @10+ win', armed: true, check: () => false, apply: (b) => { b.hasTrample = true; } },
     'Double Strike': { hint: '+1 Shield @15+ win', armed: true, check: () => false, apply: (b) => { b.extraShieldBreak += 1; } },
-    Menace: { hint: '+3 ATK vs &lt;Max LP', check: () => state.oppHp < state.oppMaxHp, apply: (b) => { b.bonusAtk += 3; } },
+    Menace: { hint: '+3 ATK vs ‹Max LP', check: () => state.oppHp < state.oppMaxHp, apply: (b) => { b.bonusAtk += 3; } },
     Intimidate: { hint: '-1 Opp NRG on win', armed: true, check: () => false, apply: (b) => { b.drainOnWin += 1; } },
     Commander: { hint: '+1 Squad PWR', check: () => true, apply: () => {} },
     Vigilance: { hint: '-1 Taken @+MEM', check: () => state.memory > 0, apply: (b) => { b.dmgReduce += 1; } },
@@ -2086,7 +2152,7 @@
       Blizzard: { hint: '-1 Your PWR', check: () => true, apply: (x) => { x.heroPwrReduce += 1; } },
       Trample: { hint: '+1 DMG @10+ win', armed: true, check: () => false, apply: (x) => { x.hasTrample = true; } },
       'Double Strike': { hint: '+1 Shield @15+ win', armed: true, check: () => false, apply: (x) => { x.extraShieldBreak += 1; } },
-      Menace: { hint: '+3 ATK vs &lt;Max LP', check: () => state.heroHp < state.heroMaxHp, apply: (x) => { x.bonusAtk += 3; } },
+      Menace: { hint: '+3 ATK vs ‹Max LP', check: () => state.heroHp < state.heroMaxHp, apply: (x) => { x.bonusAtk += 3; } },
       Intimidate: { hint: '-1 Your NRG on win', armed: true, check: () => false, apply: (x) => { x.drainOnWin += 1; } },
       Commander: { hint: '+1 Squad PWR', check: () => opp.type === 'gauntlet', apply: (x) => { x.bonusPwr += 1; } },
       Vigilance: { hint: '-1 Taken @-MEM', check: () => state.memory < 0, apply: (x) => { x.dmgReduce += 1; } },

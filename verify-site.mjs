@@ -22,6 +22,13 @@ const MIME = {
 };
 
 function connectCdpWebSocket(url) {
+  if (typeof globalThis.WebSocket === 'function') {
+    return new Promise((resolve, reject) => {
+      const ws = new globalThis.WebSocket(url);
+      ws.onopen = () => resolve(ws);
+      ws.onerror = (err) => reject(err?.error || new Error('CDP WebSocket connection failed'));
+    });
+  }
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const req = http.request({
@@ -144,7 +151,22 @@ for (let i = 0; i < 40; i++) {
   await new Promise((r) => setTimeout(r, 200));
 }
 
-const ws = await connectCdpWebSocket(wsUrl);
+let ws;
+for (let attempt = 0; attempt < 8; attempt++) {
+  try {
+    if (!wsUrl || attempt > 0) {
+      const l = await (await fetch(`http://127.0.0.1:${dbg}/json/list`)).json();
+      const p = l.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+      if (p) wsUrl = p.webSocketDebuggerUrl;
+    }
+    if (wsUrl) {
+      ws = await connectCdpWebSocket(wsUrl);
+      break;
+    }
+  } catch {}
+  await new Promise((r) => setTimeout(r, 250));
+}
+if (!ws) throw new Error(`Failed to connect CDP WebSocket on port ${dbg}`);
 let id = 0;
 const pend = new Map();
 const errs = [];
@@ -212,6 +234,12 @@ try {
       document.querySelector('[data-all-level="1"]').click();
       document.querySelector('[data-all-level="2"]').click();
       document.querySelector('[data-all-level="3"]').click();
+      document.getElementById('open-squad-btn')?.click();
+      document.getElementById('squad-clear-btn')?.click();
+      const matrixCount = document.querySelectorAll('#squad-synergy-box .squad-matrix-item').length;
+      const unlockCount = document.querySelectorAll('#squad-bench-wrap .squad-bench-unlock').length;
+      document.querySelector('[data-squad-preset="titletown"]')?.click();
+      document.getElementById('squad-dialog')?.close();
       document.getElementById('open-compare-btn')?.click();
       document.getElementById('compare-dialog')?.close();
       document.getElementById('open-trophy-btn')?.click();
@@ -220,6 +248,7 @@ try {
       s.value = '<img src=x onerror=throw(1)>';
       s.dispatchEvent(new Event('input'));
       document.querySelector('#cards-grid button')?.click();
+      window.__badSquadCheck = { matrixCount, unlockCount };
     })()`
   });
   await new Promise((r) => setTimeout(r, 400));
@@ -227,7 +256,11 @@ try {
   // Verify all L2/L3 images load cleanly
   const imgCheck = await send('Runtime.evaluate', {
     returnByValue: true,
-    expression: `[...document.querySelectorAll('.card-art-img')].filter(i => !i.complete || i.naturalWidth === 0).length`
+    expression: `({
+      brokenL2L3: [...document.querySelectorAll('.card-art-img')].filter(i => !i.complete || i.naturalWidth === 0).length,
+      squadMatrix: window.__badSquadCheck?.matrixCount || 0,
+      squadUnlocks: window.__badSquadCheck?.unlockCount || 0
+    })`
   });
 
   // Mobile viewport audit (390x844)
@@ -240,7 +273,9 @@ try {
 
   console.log('AUDIT RESULT:', JSON.stringify({
     desktop: desktopStats.result.value,
-    postEvoBrokenImgs: imgCheck.result.value,
+    postEvoBrokenImgs: imgCheck.result.value.brokenL2L3,
+    squadMatrix: imgCheck.result.value.squadMatrix,
+    squadUnlocks: imgCheck.result.value.squadUnlocks,
     mobileOverflowX: mobileOverflow.result.value,
     jsErrors: errs,
     http404s
@@ -250,7 +285,9 @@ try {
     http404s.length ||
     desktopStats.result.value.cards !== 9 ||
     desktopStats.result.value.brokenImgs > 0 ||
-    imgCheck.result.value > 0 ||
+    imgCheck.result.value.brokenL2L3 > 0 ||
+    imgCheck.result.value.squadMatrix !== 4 ||
+    imgCheck.result.value.squadUnlocks < 1 ||
     !desktopStats.result.value.l3BannerHasGradient ||
     desktopStats.result.value.memoryNodes !== 11 ||
     desktopStats.result.value.handCards !== 4 ||
