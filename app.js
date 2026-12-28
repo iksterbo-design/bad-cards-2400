@@ -2410,7 +2410,7 @@
     }
     state.duelOver = true;
     state.profile.matches = (state.profile.matches || 0) + 1;
-    state.matchOutcome = { heroWon, xpEarned: heroWon ? 60 + dailyBonus : 0, dailyBonus };
+    state.matchOutcome = { heroWon, xpEarned: heroWon ? 60 + dailyBonus : 0, dailyBonus, postedToWall: false };
     if (heroWon) {
       state.profile.wins += 1;
       state.profile.streak += 1;
@@ -2508,16 +2508,22 @@
     renderDuelArena();
   }
 
+  function getCardLiveClashStats(card, cardLvl, opp, syn) {
+    const evo = getCardEvoAt(card, cardLvl);
+    const kw = getActiveKeywordBonuses(card, cardLvl, opp.pwr);
+    const basePwr = evo.power + syn.bonusPwr + kw.bonusPwr + (state.revengeActive ? 2 : 0);
+    const oppKw = getOpponentKeywordBonuses(opp, basePwr);
+    const effPwr = Math.max(1, basePwr - oppKw.heroPwrReduce);
+    const baseDmg = evo.dmg + syn.bonusDmg + kw.bonusDmg;
+    return { evo, kw, basePwr, oppKw, effPwr, baseDmg };
+  }
+
   function getDuelClashContext() {
     const hero = getHeroCard();
     const heroLvl = getDuelLevel(hero.id);
-    const heroEvo = getCardEvoAt(hero, heroLvl);
     const opp = getOpponent();
     const syn = getSquadSynergy();
-    const kw = getActiveKeywordBonuses(hero, heroLvl, opp.pwr);
-    const heroBasePwr = heroEvo.power + syn.bonusPwr + kw.bonusPwr + (state.revengeActive ? 2 : 0);
-    const oppKw = getOpponentKeywordBonuses(opp, heroBasePwr);
-    const effPwr = Math.max(1, heroBasePwr - oppKw.heroPwrReduce);
+    const { evo: heroEvo, kw, oppKw, effPwr } = getCardLiveClashStats(hero, heroLvl, opp, syn);
     const effOppPwr = Math.max(1, opp.pwr + oppKw.bonusPwr - kw.oppPwrReduce);
     const oppBonusAtk = oppKw.bonusAtk;
     const oppProjDmg = opp.dmg + oppKw.bonusDmg;
@@ -2815,8 +2821,9 @@
         <span class="recap-mvp-tag">★ MATCH MVP: ${mvp.heroName} (${mvpMeta}) &bull; STREAK: ${state.profile.streak}</span>
         <div class="recap-actions">
           <button id="recap-copy-btn" class="btn btn-emerald btn-sm" type="button">📋 Copy Box Score</button>
+          <button id="recap-wall-btn" class="btn btn-cyan btn-sm" type="button" ${state.matchOutcome && state.matchOutcome.postedToWall ? 'disabled' : ''}>${state.matchOutcome && state.matchOutcome.postedToWall ? '✓ Posted to Wall' : '📣 Post to Crew Wall'}</button>
           <button id="recap-rematch-btn" class="btn btn-gold btn-sm" type="button">🔄 Rematch</button>
-          <button id="recap-next-opp-btn" class="btn btn-cyan btn-sm" type="button">🎲 Next Challenger</button>
+          <button id="recap-next-opp-btn" class="btn btn-ghost btn-sm" type="button">🎲 Next Challenger</button>
           <button id="recap-squad-btn" class="btn btn-ghost btn-sm" type="button">🃏 Edit Squad</button>
         </div>
       </div>
@@ -2838,6 +2845,27 @@
         showToast('📋 Box Score ready — share your win on the Crew Wall!');
       }
       AUDIO.playCardFlip();
+    });
+    document.getElementById('recap-wall-btn')?.addEventListener('click', (e) => {
+      if (!state.matchOutcome || state.matchOutcome.postedToWall) return;
+      const captain = state.cards.find((c) => c.id === state.hand[0]) || getHeroCard();
+      const author = `${captain.name} #${captain.number}`;
+      const badge = `${captain.team.split(' ').pop()} • DUEL ARENA`;
+      const roundsPlayed = state.roundHistory.length || 1;
+      const rawText = won
+        ? `🏆 Beat ${opp.name} (${state.heroHp}–${state.oppHp} LP, ${state.heroShields}🛡️) in ${roundsPlayed}R! MVP: ${mvp.heroName} (${mvpMeta}) • Streak ${state.profile.streak} 🔥`
+        : `⚔️ Clashed ${roundsPlayed}R vs ${opp.name} (${state.heroHp}–${state.oppHp} LP) — running it back! Peak: ${mvp.heroName} (${mvpMeta}) 💥`;
+      const text = rawText.slice(0, 220);
+      state.wallPosts.unshift({ author, badge, time: 'JUST NOW', text });
+      state.wallPosts = state.wallPosts.slice(0, 20);
+      try { localStorage.setItem(WALL_KEY, JSON.stringify(state.wallPosts)); } catch (_) {}
+      state.matchOutcome.postedToWall = true;
+      e.currentTarget.disabled = true;
+      e.currentTarget.textContent = '✓ Posted to Wall';
+      renderWall();
+      awardXp(10);
+      AUDIO.playCardFlip();
+      showToast(`📣 Match recap posted to Crew Wall as ${captain.shortName}! (+10 XP)`);
     });
     document.getElementById('recap-rematch-btn')?.addEventListener('click', () => {
       resetDuelMatch();
@@ -2895,6 +2923,10 @@
     renderMemoryGauge();
     renderSecurityStacks();
 
+    const syn = getSquadSynergy();
+    const dailyMvp = getDailyMvpCard();
+    const mvpUnclaimed = Boolean(dailyMvp && state.profile.dailyMvpWonDate !== getLocalDateKey());
+
     // 4-Card Urban Rivals Hand Grid
     const handGrid = document.getElementById('duel-hand-grid');
     if (handGrid) {
@@ -2903,15 +2935,31 @@
           const c = state.cards.find((x) => x.id === id);
           if (!c) return '';
           const lvl = getDuelLevel(id);
-          const evo = getCardEvoAt(c, lvl);
+          const { evo, kw, effPwr, baseDmg } = getCardLiveClashStats(c, lvl, opp, syn);
           const spent = state.usedCards.has(id);
           const selected = id === state.heroId && !spent;
+          const boosted = effPwr > evo.power || baseDmg > evo.dmg || kw.bonusAtk > 0;
+          const liveChips = kw.chips.filter((ch) => ch.live);
+          const topChip = liveChips[0] || kw.chips.find((ch) => ch.armed) || kw.chips[0];
+          const isDailyMvp = mvpUnclaimed && dailyMvp && c.id === dailyMvp.id;
+          const extraLive = liveChips.length > 1 ? ` +${liveChips.length - 1}` : '';
+          const kwPill = !spent && topChip
+            ? `<span class="hand-kw-pill ${topChip.live ? 'is-hot' : ''}">${topChip.live ? '⚡' : '🎯'} ${topChip.name} (${topChip.hint})${extraLive}</span>`
+            : '';
+          const mvpPill = !spent && isDailyMvp
+            ? '<span class="hand-kw-pill is-mvp">★ MVP +25XP</span>'
+            : '';
+          const tagsHtml = (!spent && (kwPill || mvpPill)) ? `<div class="hand-card-tags">${mvpPill}${kwPill}</div>` : '';
+          const summaryTitle = spent
+            ? `${c.shortName} already played this match`
+            : `${c.shortName} L${lvl} • Live PWR ${effPwr}, DMG ${baseDmg}${liveChips.length ? ` • Live: ${liveChips.map((x) => `${x.name} (${x.hint})`).join(', ')}` : ''}`;
           return `
-            <button class="hand-card-btn ${selected ? 'selected' : ''} ${spent ? 'spent' : ''}" data-hand-id="${id}" type="button" ${spent || state.duelOver ? 'disabled' : ''} aria-pressed="${selected}">
+            <button class="hand-card-btn ${selected ? 'selected' : ''} ${spent ? 'spent' : ''}" data-hand-id="${id}" type="button" title="${summaryTitle}" ${spent || state.duelOver ? 'disabled' : ''} aria-pressed="${selected}">
               <img src="${getEvoImage(c, lvl)}" alt="${c.shortName}" decoding="async" style="object-position:${c.objectPos || 'center 10%'};" />
               <div class="hand-card-meta">
                 <div class="hand-card-name">${c.shortName}</div>
-                <div class="hand-card-stats">${spent ? '✓ PLAYED' : `L${lvl} • PWR ${evo.power} • DMG ${evo.dmg}`}</div>
+                <div class="hand-card-stats ${!spent && boosted ? 'is-boosted' : ''}">${spent ? '✓ PLAYED' : `L${lvl} • PWR ${effPwr} • DMG ${baseDmg}`}</div>
+                ${tagsHtml}
               </div>
             </button>`;
         })
@@ -2999,7 +3047,6 @@
       }
     }
 
-    const syn = getSquadSynergy();
     const synPill = document.getElementById('duel-synergy-pill');
     if (synPill) synPill.textContent = syn.label;
 

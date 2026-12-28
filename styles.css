@@ -2423,6 +2423,43 @@ dialog.squad-drawer:modal {
   color: #cbd5e1;
   margin-top: 2px;
 }
+.hand-card-stats.is-boosted {
+  color: #86efac;
+  font-weight: 700;
+}
+.hand-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.24rem;
+  margin-top: 0.24rem;
+}
+.hand-kw-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.08rem 0.36rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+}
+.hand-kw-pill.is-hot {
+  background: rgba(245, 185, 66, 0.16);
+  border-color: rgba(245, 185, 66, 0.58);
+  color: #ffe28a;
+}
+.hand-kw-pill.is-mvp {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(34, 197, 94, 0.56);
+  color: #86efac;
+}
 
 /* Digimon Security Shield Stack (4 Face-Down Shields per Side) */
 .security-row {

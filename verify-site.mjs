@@ -2,6 +2,7 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import crypto from 'crypto';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 
@@ -19,6 +20,91 @@ const MIME = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml'
 };
+
+function connectCdpWebSocket(url) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const req = http.request({
+      hostname: u.hostname,
+      port: u.port,
+      path: u.pathname,
+      headers: {
+        Connection: 'Upgrade',
+        Upgrade: 'websocket',
+        'Sec-WebSocket-Version': '13',
+        'Sec-WebSocket-Key': crypto.randomBytes(16).toString('base64')
+      }
+    });
+    req.on('upgrade', (_res, socket, head) => {
+      let buf = head || Buffer.alloc(0);
+      let msgBuf = [];
+      let onMsg = null;
+      const emit = (txt) => { if (onMsg) onMsg({ data: txt }); };
+      socket.on('data', (chunk) => {
+        buf = Buffer.concat([buf, chunk]);
+        while (buf.length >= 2) {
+          const fin = (buf[0] & 0x80) !== 0;
+          const opcode = buf[0] & 0x0f;
+          let len = buf[1] & 0x7f;
+          let off = 2;
+          if (len === 126) {
+            if (buf.length < 4) return;
+            len = buf.readUInt16BE(2);
+            off = 4;
+          } else if (len === 127) {
+            if (buf.length < 10) return;
+            len = Number(buf.readBigUInt64BE(2));
+            off = 10;
+          }
+          if (buf.length < off + len) return;
+          const payload = buf.subarray(off, off + len);
+          buf = buf.subarray(off + len);
+          if (opcode === 0x1 || opcode === 0x0) {
+            msgBuf.push(payload);
+            if (fin) {
+              emit(Buffer.concat(msgBuf).toString('utf8'));
+              msgBuf = [];
+            }
+          } else if (opcode === 0x8) {
+            socket.end();
+          } else if (opcode === 0x9) {
+            const mask = crypto.randomBytes(4);
+            const hdr = Buffer.from([0x8a, 0x80 | payload.length]);
+            const masked = Buffer.allocUnsafe(payload.length);
+            for (let i = 0; i < payload.length; i++) masked[i] = payload[i] ^ mask[i & 3];
+            socket.write(Buffer.concat([hdr, mask, masked]));
+          }
+        }
+      });
+      const sendFrame = (txt) => {
+        const p = Buffer.from(txt, 'utf8');
+        const mask = crypto.randomBytes(4);
+        let hdr;
+        if (p.length < 126) {
+          hdr = Buffer.from([0x81, 0x80 | p.length]);
+        } else if (p.length < 65536) {
+          hdr = Buffer.alloc(4);
+          hdr[0] = 0x81; hdr[1] = 0x80 | 126;
+          hdr.writeUInt16BE(p.length, 2);
+        } else {
+          hdr = Buffer.alloc(10);
+          hdr[0] = 0x81; hdr[1] = 0x80 | 127;
+          hdr.writeBigUInt64BE(BigInt(p.length), 2);
+        }
+        const masked = Buffer.allocUnsafe(p.length);
+        for (let i = 0; i < p.length; i++) masked[i] = p[i] ^ mask[i & 3];
+        socket.write(Buffer.concat([hdr, mask, masked]));
+      };
+      resolve({
+        set onmessage(fn) { onMsg = fn; },
+        send: sendFrame,
+        close: () => socket.destroy()
+      });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
 
 const http404s = [];
 const srv = http.createServer((req, res) => {
@@ -58,14 +144,16 @@ for (let i = 0; i < 40; i++) {
   await new Promise((r) => setTimeout(r, 200));
 }
 
-const ws = new WebSocket(wsUrl);
-await new Promise((r) => (ws.onopen = r));
+const ws = await connectCdpWebSocket(wsUrl);
 let id = 0;
 const pend = new Map();
 const errs = [];
 ws.onmessage = (ev) => {
   const m = JSON.parse(ev.data.toString());
   if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.text);
+  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
+    errs.push(m.params.args.map((a) => a.value || a.description).join(' '));
+  }
   if (m.id && pend.has(m.id)) { pend.get(m.id)(m.result); pend.delete(m.id); }
 };
 const send = (method, params = {}) => new Promise((r) => {
@@ -107,6 +195,7 @@ try {
         heroShields: document.querySelectorAll('#hero-security-stack .sec-shield').length,
         oppShields: document.querySelectorAll('#opp-security-stack .sec-shield').length,
         hasLiveEvoBtn: !!document.getElementById('live-digivolve-btn'),
+        handBadges: document.querySelectorAll('#duel-hand-grid .hand-kw-pill').length,
         synergy: document.getElementById('duel-synergy-pill')?.textContent || '',
         oppMascot: document.getElementById('battle-opp-mascot')?.textContent || '',
         overflowX: document.documentElement.scrollWidth > window.innerWidth
@@ -175,5 +264,8 @@ try {
   ws.close();
   ch.kill();
   srv.close();
-  setTimeout(() => { try { fs.rmSync(udir, { recursive: true, force: true }); } catch {} }, 400);
+  setTimeout(() => {
+    try { fs.rmSync(udir, { recursive: true, force: true }); } catch {}
+    process.exit(process.exitCode || 0);
+  }, 400);
 }
