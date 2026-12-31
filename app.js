@@ -52,7 +52,8 @@
     gauntletWins: 0,
     hideWorld11: false,
     trophies: [],
-    dailyMvpWonDate: ''
+    dailyMvpWonDate: '',
+    rivalryWins: {}
   };
   try {
     const savedProf = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
@@ -68,7 +69,10 @@
         gauntletWins: Number(savedProf.gauntletWins) || 0,
         hideWorld11: Boolean(savedProf.hideWorld11),
         trophies: Array.isArray(savedProf.trophies) ? savedProf.trophies : [],
-        dailyMvpWonDate: typeof savedProf.dailyMvpWonDate === 'string' ? savedProf.dailyMvpWonDate : ''
+        dailyMvpWonDate: typeof savedProf.dailyMvpWonDate === 'string' ? savedProf.dailyMvpWonDate : '',
+        rivalryWins: (savedProf.rivalryWins && typeof savedProf.rivalryWins === 'object' && !Array.isArray(savedProf.rivalryWins))
+          ? savedProf.rivalryWins
+          : {}
       };
     }
   } catch (_) {}
@@ -207,6 +211,80 @@
     }
   }
 
+  function getRivalryKey(mode, id) {
+    return `${mode}:${id}`;
+  }
+
+  function getAllRivalryTargets() {
+    const crew = state.cards.map((c) => ({ key: getRivalryKey('crew', c.id), mode: 'crew', id: c.id, label: c.shortName }));
+    const rivals = (DATA.rivals || []).map((r) => ({ key: getRivalryKey('rivals', r.id), mode: 'rivals', id: r.id, label: r.name }));
+    const gauntlets = (DATA.gauntletSquads || []).map((g) => ({ key: getRivalryKey('gauntlet', g.id), mode: 'gauntlet', id: g.id, label: g.name }));
+    return [...crew, ...rivals, ...gauntlets];
+  }
+
+  function getRivalryStats() {
+    const rw = state.profile.rivalryWins || {};
+    const all = getAllRivalryTargets();
+    const conqueredCount = all.filter((t) => rw[t.key] && rw[t.key].wins > 0).length;
+    const modeTargets = all.filter((t) => {
+      if (t.mode !== state.oppMode) return false;
+      if (state.oppMode === 'crew' && (state.hand.includes(t.id) || t.id === state.heroId)) return false;
+      return true;
+    });
+    const unbeatenInMode = modeTargets.filter((t) => !(rw[t.key] && rw[t.key].wins > 0));
+    const unbeatenAny = all.filter((t) => {
+      if (rw[t.key] && rw[t.key].wins > 0) return false;
+      if (t.mode === 'crew' && (state.hand.includes(t.id) || t.id === state.heroId)) return false;
+      return true;
+    });
+    return {
+      conqueredCount,
+      totalTargets: all.length,
+      unbeatenInMode,
+      unbeatenAny
+    };
+  }
+
+  function setDuelOppMode(mode) {
+    state.oppMode = mode;
+    document.querySelectorAll('[data-opp-mode]').forEach((b) => {
+      const isMatch = b.dataset.oppMode === mode;
+      b.classList.toggle('active', isMatch);
+      b.setAttribute('aria-pressed', String(isMatch));
+    });
+  }
+
+  function jumpToNextUnbeatenChallenger() {
+    const { unbeatenInMode, unbeatenAny } = getRivalryStats();
+    const currentId = state.oppMode === 'gauntlet' ? state.gauntletId : state.oppId;
+    const pool = unbeatenInMode.filter((t) => t.id !== currentId);
+    const pick = pool[0] || unbeatenInMode[0] || unbeatenAny.find((t) => t.id !== currentId) || unbeatenAny[0];
+    if (pick) {
+      if (pick.mode !== state.oppMode) setDuelOppMode(pick.mode);
+      if (pick.mode === 'gauntlet') state.gauntletId = pick.id;
+      else state.oppId = pick.id;
+      resetDuelMatch();
+      AUDIO.playCardFlip();
+      appendDuelLog(`🎯 Next Unbeaten Challenger locked: ${getOpponent().name}!`);
+      showToast(`🎯 Hunting unbeaten challenger: ${pick.label}!`);
+      return;
+    }
+    // All challengers conquered — cycle to another opponent in current mode
+    const fallbackPool = state.oppMode === 'gauntlet'
+      ? (DATA.gauntletSquads || []).filter((s) => s.id !== state.gauntletId)
+      : (state.oppMode === 'crew'
+        ? state.cards.filter((c) => c.id !== state.heroId && c.id !== state.oppId && !state.hand.includes(c.id))
+        : (DATA.rivals || []).filter((r) => r.id !== state.oppId));
+    if (fallbackPool.length) {
+      const next = fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
+      if (state.oppMode === 'gauntlet') state.gauntletId = next.id;
+      else state.oppId = next.id;
+    }
+    resetDuelMatch();
+    AUDIO.playCardFlip();
+    appendDuelLog(`🎲 New challenger locked in: ${getOpponent().name}!`);
+  }
+
   function saveProfile() {
     try { localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile)); } catch (_) {}
   }
@@ -261,9 +339,11 @@
     const winRate = matches ? Math.round((state.profile.wins / matches) * 100) : 0;
     summary.textContent = `Total XP: ${state.profile.xp} • Match Wins: ${state.profile.wins} • Active Streak: ${state.profile.streak} • Trophies Unlocked: ${state.profile.trophies.length}/${total}`;
     if (statsGrid) {
+      const rStats = getRivalryStats();
       const cells = [
         { v: String(matches), l: 'Matches' },
         { v: `${winRate}%`, l: 'Win Rate' },
+        { v: `${rStats.conqueredCount}/${rStats.totalTargets}`, l: 'Rivals Beaten' },
         { v: String(Math.max(state.profile.bestStreak || 0, state.profile.streak || 0)), l: 'Best Streak' },
         { v: String(state.profile.maxAtk || 0), l: 'Peak ATK' },
         { v: String(state.profile.shieldsBroken || 0), l: 'Shields Broken' },
@@ -844,7 +924,7 @@
               <!-- FRONT -->
               <div class="holo-face holo-front">
                 <div class="card-art-wrap">
-                  <img class="card-art-img" src="${evoImg}" data-visual-fx="${evoFx}" alt="${card.name} #${card.number} ${card.team} Level ${lvl} ${evo.stage}" decoding="async" ${idx < 3 ? 'fetchpriority="high"' : ''} style="object-position:${card.objectPos || 'center 10%'};" />
+                  <img class="card-art-img" src="${evoImg}" data-visual-fx="${evoFx}" alt="${card.name} #${card.number} ${card.team} Level ${lvl} ${evo.stage}" decoding="async" ${idx < 2 ? 'fetchpriority="high"' : ''} style="object-position:${card.objectPos || 'center 10%'};" />
                   <canvas class="card-fx-canvas" data-fx-theme="${card.fxTheme}" aria-hidden="true"></canvas>
                   <div class="chrome-sweep" style="--sweep-delay:${(idx * 0.95).toFixed(2)}s;" aria-hidden="true"></div>
                   <div class="card-art-vignette"></div>
@@ -2476,7 +2556,21 @@
     }
     state.duelOver = true;
     state.profile.matches = (state.profile.matches || 0) + 1;
-    state.matchOutcome = { heroWon, xpEarned: heroWon ? 60 + dailyBonus : 0, dailyBonus, postedToWall: false };
+    let isNewConquest = false;
+    if (heroWon) {
+      if (!state.profile.rivalryWins || typeof state.profile.rivalryWins !== 'object') {
+        state.profile.rivalryWins = {};
+      }
+      const rKey = getRivalryKey(state.oppMode, opp.squadId || opp.id);
+      const prevRec = state.profile.rivalryWins[rKey];
+      isNewConquest = !(prevRec && prevRec.wins > 0);
+      const lpMargin = Math.max(0, state.heroHp - state.oppHp);
+      state.profile.rivalryWins[rKey] = {
+        wins: (prevRec?.wins || 0) + 1,
+        bestMargin: Math.max(prevRec?.bestMargin || 0, lpMargin)
+      };
+    }
+    state.matchOutcome = { heroWon, xpEarned: heroWon ? 60 + dailyBonus : 0, dailyBonus, isNewConquest, postedToWall: false };
     if (heroWon) {
       state.profile.wins += 1;
       state.profile.streak += 1;
@@ -2492,12 +2586,17 @@
       renderDailyMvpBar();
       AUDIO.playMythicFanfare();
       launchFireworks(6);
+      const rStats = getRivalryStats();
       if (banner) {
         banner.textContent = `🏆 MATCH VICTORY! (+${60 + dailyBonus} XP • ${state.heroHp} LP / ${state.heroShields}🛡️)`;
         banner.className = 'round-banner win';
       }
-      appendDuelLog(`🏆 MATCH VICTORY! ${hero.name} seals the win (${state.heroHp} Life / ${state.heroShields} Shields vs ${state.oppHp} Life / ${state.oppShields} Shields)! +${60 + dailyBonus} XP${dailyBonus ? ` (includes +${dailyBonus} Daily MVP Bonus for ${mvp.shortName}!)` : ''}!`);
-      showToast(`🏆 DUEL VICTORY! +${60 + dailyBonus} XP${dailyBonus ? ' (★ Daily MVP Bonus!)' : ''} (Streak: ${state.profile.streak})`);
+      appendDuelLog(`🏆 MATCH VICTORY! ${hero.name} seals the win (${state.heroHp} Life / ${state.heroShields} Shields vs ${state.oppHp} Life / ${state.oppShields} Shields)! +${60 + dailyBonus} XP${dailyBonus ? ` (includes +${dailyBonus} Daily MVP Bonus for ${mvp.shortName}!)` : ''}${isNewConquest ? ` • 👑 NEW HIT LIST CONQUEST (${rStats.conqueredCount}/${rStats.totalTargets})!` : ''}`);
+      if (isNewConquest && rStats.conqueredCount >= rStats.totalTargets) {
+        showToast(`👑 UNDISPUTED 2400 CHAMPION! ALL ${rStats.totalTargets} CHALLENGERS CONQUERED!`);
+      } else {
+        showToast(`🏆 DUEL VICTORY! +${60 + dailyBonus} XP${isNewConquest ? ` • 👑 RIVALRY ${rStats.conqueredCount}/${rStats.totalTargets}` : ''}${dailyBonus ? ' (★ Daily MVP Bonus!)' : ''} (Streak: ${state.profile.streak})`);
+      }
     } else {
       state.profile.streak = 0;
       saveProfile();
@@ -2873,6 +2972,12 @@
         .join('')
       : `<li class="recap-round-pill win"><div class="recap-round-top"><span>⚡ R1 • ${getHeroCard().shortName}</span><span>SHIELD KO</span></div><div class="recap-round-meta">Mid-match Digivolution shattered the final Security Shield!</div></li>`;
 
+    const rStats = getRivalryStats();
+    const hasUnbeaten = rStats.unbeatenAny.length > 0;
+    const conquestPill = (won && state.matchOutcome && state.matchOutcome.isNewConquest)
+      ? '<span class="recap-conquest-pill">👑 NEW CONQUEST!</span>'
+      : '';
+
     panel.hidden = false;
     panel.classList.toggle('is-victory', won);
     panel.classList.toggle('is-defeat', !won);
@@ -2880,16 +2985,19 @@
     panel.innerHTML = `
       <div class="recap-head">
         <div class="recap-title">${won ? '🏆 2400 ARENA VICTORY!' : `💥 ${opp.name} TOOK THIS MATCH`}</div>
-        <span class="recap-score-pill">YOU ${state.heroHp} LP (${state.heroShields}🛡️) vs OPP ${state.oppHp} LP (${state.oppShields}🛡️)${won ? ` • +${(state.matchOutcome && state.matchOutcome.xpEarned) || 60} XP` : ''}</span>
+        <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+          ${conquestPill}
+          <span class="recap-score-pill">YOU ${state.heroHp} LP (${state.heroShields}🛡️) vs OPP ${state.oppHp} LP (${state.oppShields}🛡️)${won ? ` • +${(state.matchOutcome && state.matchOutcome.xpEarned) || 60} XP` : ''}</span>
+        </div>
       </div>
       <ul class="recap-rounds-list" aria-label="Round by round clash summary">${roundsHtml}</ul>
       <div class="recap-footer">
-        <span class="recap-mvp-tag">★ MATCH MVP: ${mvp.heroName} (${mvpMeta}) &bull; STREAK: ${state.profile.streak}</span>
+        <span class="recap-mvp-tag">★ MATCH MVP: ${mvp.heroName} (${mvpMeta}) &bull; STREAK: ${state.profile.streak} &bull; HIT LIST: ${rStats.conqueredCount}/${rStats.totalTargets}</span>
         <div class="recap-actions">
           <button id="recap-copy-btn" class="btn btn-emerald btn-sm" type="button">📋 Copy Box Score</button>
           <button id="recap-wall-btn" class="btn btn-cyan btn-sm" type="button" ${state.matchOutcome && state.matchOutcome.postedToWall ? 'disabled' : ''}>${state.matchOutcome && state.matchOutcome.postedToWall ? '✓ Posted to Wall' : '📣 Post to Crew Wall'}</button>
           <button id="recap-rematch-btn" class="btn btn-gold btn-sm" type="button">🔄 Rematch</button>
-          <button id="recap-next-opp-btn" class="btn btn-ghost btn-sm" type="button">🎲 Next Challenger</button>
+          <button id="recap-next-opp-btn" class="btn btn-ghost btn-sm" type="button">${hasUnbeaten ? '🎯 Next Unbeaten' : '🎲 Next Challenger'}</button>
           <button id="recap-squad-btn" class="btn btn-ghost btn-sm" type="button">🃏 Edit Squad</button>
         </div>
       </div>
@@ -2937,22 +3045,7 @@
       resetDuelMatch();
       appendDuelLog('🔄 Rematch started — fresh 4-Card Hand & 4 Security Shields ready!');
     });
-    document.getElementById('recap-next-opp-btn')?.addEventListener('click', () => {
-      if (state.oppMode === 'gauntlet') {
-        const pool = (DATA.gauntletSquads || []).filter((s) => s.id !== state.gauntletId);
-        if (pool.length) state.gauntletId = pool[Math.floor(Math.random() * pool.length)].id;
-      } else {
-        const pool = state.oppMode === 'crew'
-          ? state.cards.filter((c) => c.id !== state.heroId && c.id !== state.oppId)
-          : DATA.rivals.filter((r) => r.id !== state.oppId);
-        if (pool.length) {
-          const next = pool[Math.floor(Math.random() * pool.length)];
-          state.oppId = next.id;
-        }
-      }
-      resetDuelMatch();
-      appendDuelLog(`🎲 New challenger locked in: ${getOpponent().name}!`);
-    });
+    document.getElementById('recap-next-opp-btn')?.addEventListener('click', jumpToNextUnbeatenChallenger);
     document.getElementById('recap-squad-btn')?.addEventListener('click', () => {
       renderSquadDrawer();
       document.getElementById('squad-dialog')?.showModal();
@@ -3051,24 +3144,34 @@
       revTag.style.color = state.revengeActive ? '#f5b942' : '#94a3b8';
     }
 
-    // Opponent picker
+    // Opponent picker with Rivalry Conqueror Crowns
     const oPicker = document.getElementById('opponent-picker');
     const oLabel = document.getElementById('opponent-picker-label');
+    const rw = state.profile.rivalryWins || {};
+    const renderOppChip = (mode, id, activeId, text) => {
+      const rec = rw[getRivalryKey(mode, id)];
+      const beaten = Boolean(rec && rec.wins > 0);
+      const active = id === activeId;
+      const tip = beaten
+        ? `Conquered ${rec.wins}× (Best margin: +${rec.bestMargin} LP)`
+        : 'Undefeated challenger — win a duel to claim crown';
+      return `<button class="chip ${active ? 'active' : ''} ${beaten ? 'is-beaten' : ''}" data-pick-opp="${id}" type="button" title="${tip}" aria-pressed="${active}">${text}${beaten ? '<span class="opp-crown-tag" aria-label="Conquered">👑</span>' : ''}</button>`;
+    };
     if (oLabel) {
       oLabel.textContent = state.oppMode === 'gauntlet' ? 'GAUNTLET SQUAD:' : (state.oppMode === 'rivals' ? 'NFL RIVAL:' : 'OPPONENT:');
     }
     if (state.oppMode === 'gauntlet') {
       oPicker.innerHTML = (DATA.gauntletSquads || [])
-        .map((sq) => `<button class="chip ${sq.id === state.gauntletId ? 'active' : ''}" data-pick-opp="${sq.id}" type="button" aria-pressed="${sq.id === state.gauntletId}">${sq.badge} ${sq.name}</button>`)
+        .map((sq) => renderOppChip('gauntlet', sq.id, state.gauntletId, `${sq.badge} ${sq.name}`))
         .join('');
     } else if (state.oppMode === 'crew') {
       oPicker.innerHTML = state.cards
         .filter((c) => !state.hand.includes(c.id) && c.id !== state.heroId)
-        .map((c) => `<button class="chip ${c.id === state.oppId ? 'active' : ''}" data-pick-opp="${c.id}" type="button" aria-pressed="${c.id === state.oppId}">${c.shortName}</button>`)
+        .map((c) => renderOppChip('crew', c.id, state.oppId, c.shortName))
         .join('');
     } else {
       oPicker.innerHTML = DATA.rivals
-        .map((r) => `<button class="chip ${r.id === state.oppId ? 'active' : ''}" data-pick-opp="${r.id}" type="button" aria-pressed="${r.id === state.oppId}">${r.badge} ${r.name.split(' ')[0]}</button>`)
+        .map((r) => renderOppChip('rivals', r.id, state.oppId, `${r.badge} ${r.name.split(' ')[0]}`))
         .join('');
     }
     oPicker.querySelectorAll('[data-pick-opp]').forEach((b) => {
@@ -3078,6 +3181,23 @@
         resetDuelMatch();
       });
     });
+
+    const rStats = getRivalryStats();
+    const rPill = document.getElementById('rivalry-progress-pill');
+    const rNextBtn = document.getElementById('next-unbeaten-btn');
+    if (rPill) {
+      const allCleared = rStats.conqueredCount >= rStats.totalTargets;
+      rPill.classList.toggle('is-complete', allCleared);
+      rPill.textContent = allCleared
+        ? `👑 ${rStats.conqueredCount} / ${rStats.totalTargets} UNDISPUTED 2400 CHAMPION!`
+        : `🎯 HIT LIST: ${rStats.conqueredCount} / ${rStats.totalTargets} CONQUERED`;
+    }
+    if (rNextBtn) {
+      const nextPreview = rStats.unbeatenInMode[0] || rStats.unbeatenAny[0];
+      rNextBtn.textContent = nextPreview
+        ? `🎯 Next Unbeaten: ${nextPreview.label.split(' ')[0]}`
+        : '🎲 Random Challenger';
+    }
 
     // 4v4 Gauntlet Enemy Squad Lineup Strip
     const gStrip = document.getElementById('opp-gauntlet-strip');
@@ -3708,13 +3828,7 @@
 
     document.querySelectorAll('[data-opp-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.oppMode = btn.dataset.oppMode;
-        document.querySelectorAll('[data-opp-mode]').forEach((b) => {
-          b.classList.remove('active');
-          b.setAttribute('aria-pressed', 'false');
-        });
-        btn.classList.add('active');
-        btn.setAttribute('aria-pressed', 'true');
+        setDuelOppMode(btn.dataset.oppMode);
         if (state.oppMode === 'gauntlet') {
           AUDIO.playGauntletHorn();
           showToast('👑 4v4 GRAND COUNCIL SQUAD GAUNTLET ACTIVATED!');
@@ -3722,6 +3836,8 @@
         resetDuelMatch();
       });
     });
+
+    document.getElementById('next-unbeaten-btn')?.addEventListener('click', jumpToNextUnbeatenChallenger);
 
     // World 1-1 Quick-Start Guide dismiss persistence
     const w11Bar = document.getElementById('world11-bar');
@@ -3816,6 +3932,42 @@
     });
   }
 
+  function scheduleEvolutionArtWarmup() {
+    const startWarmup = () => {
+      const seen = new Set();
+      const urls = [];
+      const queueUrl = (src) => {
+        if (src && !seen.has(src)) { seen.add(src); urls.push(src); }
+      };
+      // Prioritize active Duel Hand L2/L3 artworks first for instant live Digivolution
+      state.hand.forEach((id) => {
+        const c = state.cards.find((x) => x.id === id);
+        if (c) { queueUrl(getEvoImage(c, 2)); queueUrl(getEvoImage(c, 3)); }
+      });
+      state.cards.forEach((c) => {
+        [1, 2, 3].forEach((lvl) => queueUrl(getEvoImage(c, lvl)));
+      });
+      let idx = 0;
+      const step = () => {
+        if (idx >= urls.length) return;
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = img.onerror = () => {
+          idx += 1;
+          setTimeout(step, 80);
+        };
+        img.src = urls[idx];
+      };
+      step();
+    };
+    const trigger = () => {
+      if ('requestIdleCallback' in window) window.requestIdleCallback(startWarmup, { timeout: 2500 });
+      else setTimeout(startWarmup, 1200);
+    };
+    if (document.readyState === 'complete') trigger();
+    else window.addEventListener('load', trigger, { once: true });
+  }
+
   /* ---------- BOOT ---------- */
   saveSquad();
   renderProfileBar();
@@ -3830,5 +3982,6 @@
   resetDuelMatch();
   initRequestDesk();
   initWall();
+  scheduleEvolutionArtWarmup();
   requestAnimationFrame(masterAnimLoop);
 })();

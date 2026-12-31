@@ -191,7 +191,19 @@ try {
   // Desktop audit
   await send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 900, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
-  await new Promise((r) => setTimeout(r, 1400));
+  await send('Runtime.evaluate', {
+    awaitPromise: true,
+    expression: `new Promise((resolve) => {
+      const checkReady = () => {
+        const imgs = [...document.querySelectorAll('.card-art-img, .fighter-avatar, .hand-card-btn img')];
+        if (document.readyState === 'complete' && imgs.every(i => i.complete)) return resolve(true);
+        return false;
+      };
+      if (checkReady()) return;
+      window.addEventListener('load', () => setTimeout(() => resolve(true), 250), { once: true });
+      setTimeout(() => resolve(true), 6000);
+    })`
+  });
 
   // Scroll through vault & duel arena so all 9 images decode cleanly
   for (const frac of [0.3, 0.55, 0.78]) {
@@ -217,6 +229,8 @@ try {
         heroShields: document.querySelectorAll('#hero-security-stack .sec-shield').length,
         oppShields: document.querySelectorAll('#opp-security-stack .sec-shield').length,
         hasLiveEvoBtn: !!document.getElementById('live-digivolve-btn'),
+        hasRivalryPill: !!document.getElementById('rivalry-progress-pill'),
+        hasNextUnbeatenBtn: !!document.getElementById('next-unbeaten-btn'),
         handBadges: document.querySelectorAll('#duel-hand-grid .hand-kw-pill').length,
         synergy: document.getElementById('duel-synergy-pill')?.textContent || '',
         oppMascot: document.getElementById('battle-opp-mascot')?.textContent || '',
@@ -289,6 +303,8 @@ try {
     imgCheck.result.value.squadMatrix !== 4 ||
     imgCheck.result.value.squadUnlocks < 1 ||
     !desktopStats.result.value.l3BannerHasGradient ||
+    !desktopStats.result.value.hasRivalryPill ||
+    !desktopStats.result.value.hasNextUnbeatenBtn ||
     desktopStats.result.value.memoryNodes !== 11 ||
     desktopStats.result.value.handCards !== 4 ||
     desktopStats.result.value.heroShields !== 4 ||
